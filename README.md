@@ -90,7 +90,8 @@ menu and event in one window.
   conversion.
 - `WINDOW/DIALOG` blocks with ~30 widget kinds, containers (LAYOUT/PANEL/GROUP/
   TABCONTROL/SPLITTER/GRID/ROW/COLUMN/STACK), menubars, two-way binding,
-  ONCLICK/ONCHANGE/ONSUBMIT/ONCLOSE, `GUI.ALERT/NOTIFY/CLOSE/QUIT`, TABLEVIEW,
+  ONCLICK/ONCHANGE/ONSUBMIT/ONCLOSE, `GUI.ALERT/NOTIFY/CLOSE/QUIT`, TABLEVIEW,;
+  TABLEVIEW row selection binds via `SEL var` (selected row DICT) and `SELINDEX var`
   CHART (bar/line/pie painted from CHART.* specs).
 - SQLite `DB.*` namespace with parameterised queries, transactions,
   BACKUP/RESTORE.
