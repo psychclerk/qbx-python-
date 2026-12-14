@@ -229,7 +229,19 @@ class _Builder:
                 event.Skip()
 
         frame.Bind(wx.EVT_CLOSE, on_close)
+        sizer.SetSizeHints(frame)
+        frame.SetClientSize(frame.FromDIP(wx.Size(w, h)))
         frame.Show()
+        frame.SendSizeEvent()
+        builder = self
+
+        def final_layout(frame=frame, panel=panel, builder=builder):
+            builder.refresh_all()
+            panel.GetSizer().Layout()
+            frame.Layout()
+            frame.SendSizeEvent()
+
+        wx.CallAfter(final_layout)
         self.frames.append(frame)
         if self.main_frame is None:
             self.main_frame = frame
