@@ -17,8 +17,8 @@ def _adv(cls_name):
     cls = getattr(wx, cls_name, None)
     if cls is None:
         try:
-            import wx.adv
-            cls = getattr(wx.adv, cls_name, None)
+            import wx.adv as _wxadv
+            cls = getattr(_wxadv, cls_name, None)
         except ImportError:
             cls = None
     return cls
