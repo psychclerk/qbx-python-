@@ -12,6 +12,18 @@ PIE_COLORS = ['#4472C4', '#ED7D31', '#A5A5A5', '#FFC000', '#5B9BD5',
               '#70AD47', '#264478', '#9E480E']
 
 
+def _adv_event(evt_name):
+    '''Resolve an event constant from wx core then wx.adv.'''
+    evt = getattr(wx, evt_name, None)
+    if evt is None:
+        try:
+            import wx.adv as _wxadv
+            evt = getattr(_wxadv, evt_name, None)
+        except ImportError:
+            evt = None
+    return evt
+
+
 def _adv(cls_name):
     '''wx core first, then wx.adv (DatePickerCtrl/TimePickerCtrl live there).'''
     cls = getattr(wx, cls_name, None)
@@ -557,7 +569,9 @@ class _Builder:
                 self.set_var(name, ctrl.GetValue().Format('%Y-%m-%d'))
                 if onchange:
                     onchange(event)
-            ctrl.Bind(wx.EVT_DATE_CHANGED, write)
+            date_evt = _adv_event('EVT_DATE_CHANGED')
+            if date_evt is not None:
+                ctrl.Bind(date_evt, write)
 
             def refresh(ctrl=ctrl, name=name, builder=self):
                 cur = str(builder.get_var(name, '') or '')
@@ -591,7 +605,9 @@ class _Builder:
                     self.set_var(name, ctrl.GetValue().Format('%H:%M'))
                     if onchange:
                         onchange(event)
-                ctrl.Bind(getattr(wx, 'EVT_TIME_CHANGED', wx.EVT_ANY), write)
+                time_evt = _adv_event('EVT_TIME_CHANGED')
+                if time_evt is not None:
+                    ctrl.Bind(time_evt, write)
 
                 def refresh(ctrl=ctrl, name=name, builder=self):
                     cur = str(builder.get_var(name, '') or '')
@@ -787,10 +803,12 @@ class _Builder:
             selidx_var = sidx_e.name
         selidx_var = selidx_var or sel_var
 
+        row_map = []
+
         def on_select(event, lc=lc, builder=builder, sel_var=sel_var,
-                      selidx_var=selidx_var):
+                      selidx_var=selidx_var, row_map=row_map):
             idx = lc.GetFirstSelected()
-            sel = lc.GetItemData(idx) if idx != -1 else None
+            sel = row_map[idx] if idx != -1 and idx < len(row_map) else None
             if sel_var:
                 builder.set_module_var(sel_var, sel)
             if selidx_var:
@@ -814,12 +832,12 @@ class _Builder:
             for ci, c in enumerate(cols):
                 lc.InsertColumn(ci, str(c))
                 lc.SetColumnWidth(ci, lc.FromDIP(130))
+            row_map[:] = rows
             for r in rows:
                 data = r.data if isinstance(r, QDict) else \
                     r if isinstance(r, dict) else {}
                 idx = lc.InsertItem(lc.GetItemCount(),
                                     builder.disp(data.get(cols[0]) if cols else ''))
-                lc.SetItemData(idx, r)
                 for ci in range(1, len(cols)):
                     lc.SetItem(idx, ci, builder.disp(data.get(cols[ci])))
             if selidx_var and keep != -1 and keep < lc.GetItemCount():
