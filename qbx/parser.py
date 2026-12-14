@@ -502,9 +502,9 @@ class Parser:
                 self.advance()
                 args = []
                 if not self.at(')'):
-                    args.append(self.parse_expr())
+                    args.append(self.parse_gui_arg())
                     while self.accept(','):
-                        args.append(self.parse_expr())
+                        args.append(self.parse_gui_arg())
                 self.expect(')')
                 e = Node('Call', e.line, e.col, func=e, args=args)
             elif t.kind == 'OP' and t.value == '[':
@@ -546,9 +546,9 @@ class Parser:
                 if self.at('('):
                     self.advance()
                     if not self.at(')'):
-                        args.append(self.parse_expr())
+                        args.append(self.parse_gui_arg())
                         while self.accept(','):
-                            args.append(self.parse_expr())
+                            args.append(self.parse_gui_arg())
                     self.expect(')')
                 return Node('New', t.line, t.col, cls=cls, args=args)
             self.advance()
@@ -648,9 +648,9 @@ class Parser:
                 self.advance()
                 args = []
                 if self.peek().kind not in ('NEWLINE', 'COLON'):
-                    args.append(self.parse_expr())
+                    args.append(self.parse_gui_arg())
                     while self.accept(','):
-                        args.append(self.parse_expr())
+                        args.append(self.parse_gui_arg())
                 if u in CONTAINER_KINDS:
                     child = Node('GuiBlock', t.line, t.col, gkind=u, args=args,
                                  attrs={}, children=[])
@@ -662,7 +662,7 @@ class Parser:
                 self.advance()
                 value = None
                 if self.peek().kind not in ('NEWLINE', 'COLON', 'EOF'):
-                    first = self.parse_expr()
+                    first = self.parse_gui_arg()
                     vals = [first]
                     while self.accept(','):
                         vals.append(self.parse_expr())
@@ -670,6 +670,16 @@ class Parser:
                         Node('ListLit', t.line, t.col, items=vals)
                 node.attrs[u] = value
             self.skip_seps()
+
+    def parse_gui_arg(self):
+        """Bare orientation words in GUI args/attrs are strings, not vars."""
+        t = self.peek()
+        if t.kind == 'NAME' and t.value.upper() in ('VERTICAL', 'HORIZONTAL'):
+            nxt = self.toks[min(self.i + 1, len(self.toks) - 1)]
+            if not (nxt.kind == 'OP' and nxt.value == '('):
+                self.advance()
+                return Node('Str', t.line, t.col, parts=[t.value.upper()])
+        return self.parse_expr()
 
     def parse_widget_block(self, kind, args, tok):
         """A widget child. Single-line widgets (no attributes, no END) and
@@ -685,7 +695,7 @@ class Parser:
                 at = self.advance()
                 value = None
                 if self.peek().kind not in ('NEWLINE', 'COLON', 'EOF'):
-                    value = self.parse_expr()
+                    value = self.parse_gui_arg()
                 node.attrs[at.value.upper()] = value
             return node
         t2 = self.toks[min(self.i + 1, n - 1)]

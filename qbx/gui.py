@@ -1,5 +1,6 @@
 """DPI-aware wxPython renderer for QBX WINDOW/DIALOG blocks."""
 import os
+import sys
 from .runtime import QBXError, QList, QDict, to_display
 
 try:
@@ -33,7 +34,13 @@ if wx is not None:
             super().__init__(False)
 
         def OnInit(self):
-            self.builder = _Builder(self.interp)
+            try:
+                self.builder = _Builder(self.interp)
+            except QBXError as e:
+                e.filename = e.filename or self.interp.filename
+                sys.stderr.write(e.format() + '\n')
+                wx.MessageBox(e.format(), 'QBX Error', wx.OK | wx.ICON_ERROR)
+                return False
             return bool(self.builder.frames)
 
 
