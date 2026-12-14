@@ -66,6 +66,7 @@ if wx is not None:
 class _Builder:
     def __init__(self, interp):
         self.interp = interp
+        self._updating = False
         self.refreshers = []
         self.frames = []
         self.main_frame = None
@@ -102,6 +103,8 @@ class _Builder:
             return default
 
     def set_var(self, name, value):
+        if self._updating:
+            return
         try:
             self.interp.set_var(name, value, self.interp.env, _DUMMY)
         except QBXError:
@@ -131,6 +134,8 @@ class _Builder:
         builder = self
 
         def cb(event):
+            if builder._updating:
+                return
             try:
                 builder.interp.call_by_name(sub, [], expr)
             except SystemExit:
@@ -151,11 +156,15 @@ class _Builder:
         return cb
 
     def refresh_all(self):
-        for fn in list(self.refreshers):
-            try:
-                fn()
-            except Exception:
-                pass
+        self._updating = True
+        try:
+            for fn in list(self.refreshers):
+                try:
+                    fn()
+                except Exception:
+                    pass
+        finally:
+            self._updating = False
 
     # -- windows ---------------------------------------------------------------
     def build_window(self, wdef):
@@ -297,6 +306,14 @@ class _Builder:
             flag = (wx.EXPAND | wx.ALL) if expand else wx.ALL
             sizer.Add(ctrl, prop, flag, border)
 
+    @staticmethod
+    def _is_dynamic(arg0):
+        if arg0.kind == 'Var':
+            return True
+        if arg0.kind == 'Str':
+            return any(not isinstance(p, str) for p in arg0.parts)
+        return False
+
     # -- widgets -------------------------------------------------------------------
     def wrap(self, parent, node, ctrl, prop, expand):
         lbl = self.attr(node, 'LABEL')
@@ -316,23 +333,41 @@ class _Builder:
             f = f.Bold()
             f.SetPointSize(max(10, int(f.GetPointSize() * 1.4)))
             st.SetFont(f)
+            if node.args and self._is_dynamic(node.args[0]):
+                def refresh(st=st, arg0=node.args[0], builder=self):
+                    v = builder.disp(builder.eval(arg0))
+                    if st.GetLabel() != v:
+                        st.SetLabel(v)
+                self.refreshers.append(refresh)
             return st, 0, False
         if k == 'LABEL':
             txt = str(self.eval(node.args[0])) if node.args else ''
             st = wx.StaticText(parent, label=txt)
+            if node.args and self._is_dynamic(node.args[0]):
+                def refresh(st=st, arg0=node.args[0], builder=self):
+                    v = builder.disp(builder.eval(arg0))
+                    if st.GetLabel() != v:
+                        st.SetLabel(v)
+                self.refreshers.append(refresh)
             return st, 0, False
         if k == 'BADGE':
-            name = self.bind_name(node) if node.args and node.args[0].kind == 'Var' \
-                else None
-            txt = str(self.get_var(name, '')) if name else \
-                (str(self.eval(node.args[0])) if node.args else '')
+            txt = self.disp(self.eval(node.args[0])) if node.args else ''
             st = wx.StaticText(parent, label=txt)
             st.SetBackgroundColour(wx.Colour('#FFC000'))
             st.SetForegroundColour(wx.BLACK)
+            if node.args and self._is_dynamic(node.args[0]):
+                def refresh(st=st, arg0=node.args[0], builder=self):
+                    v = builder.disp(builder.eval(arg0))
+                    if st.GetLabel() != v:
+                        st.SetLabel(v)
+                self.refreshers.append(refresh)
             return st, 0, False
         if k == 'BUTTON':
             label = str(self.eval(node.args[0])) if node.args else 'OK'
             b = wx.Button(parent, label=label)
+            tt = self.attr(node, 'TOOLTIP')
+            if tt is not None:
+                b.SetToolTip(str(tt))
             h = self.handler(node, 'ONCLICK')
             if h:
                 b.Bind(wx.EVT_BUTTON, h)
@@ -359,6 +394,15 @@ class _Builder:
                     onchange(event)
             ctrl.Bind(wx.EVT_SPINCTRL, write)
             ctrl.Bind(wx.EVT_TEXT, write)
+
+            def refresh(ctrl=ctrl, name=name, builder=self):
+                try:
+                    v = int(builder.get_var(name, 0) or 0)
+                except (TypeError, ValueError):
+                    return
+                if ctrl.GetValue() != v:
+                    ctrl.SetValue(v)
+            self.refreshers.append(refresh)
             return self.wrap(parent, node, ctrl, 0, False)
         if k == 'CHECKBOX':
             name = self.bind_name(node)
@@ -372,6 +416,12 @@ class _Builder:
                 if onchange:
                     onchange(event)
             cb.Bind(wx.EVT_CHECKBOX, write)
+
+            def refresh(cb=cb, name=name, builder=self):
+                v = bool(builder.get_var(name, False))
+                if cb.GetValue() != v:
+                    cb.SetValue(v)
+            self.refreshers.append(refresh)
             return cb, 0, False
         if k == 'SLIDER':
             name = self.bind_name(node)
@@ -392,6 +442,16 @@ class _Builder:
                 if onchange:
                     onchange(event)
             sl.Bind(wx.EVT_SLIDER, write)
+
+            def refresh(sl=sl, name=name, mn=mn, mx=mx, builder=self):
+                try:
+                    v = int(builder.get_var(name, mn) or 0)
+                except (TypeError, ValueError):
+                    return
+                v = max(mn, min(v, mx))
+                if sl.GetValue() != v:
+                    sl.SetValue(v)
+            self.refreshers.append(refresh)
             return self.wrap(parent, node, sl, 0, False)
         if k == 'DROPDOWN':
             name = self.bind_name(node)
@@ -416,6 +476,12 @@ class _Builder:
                 if onchange:
                     onchange(event)
             ctrl.Bind(wx.EVT_CHOICE, write)
+
+            def refresh(ctrl=ctrl, name=name, builder=self):
+                sel = builder.disp(builder.get_var(name, ''))
+                if sel and ctrl.GetStringSelection() != sel and sel in ctrl.GetItems():
+                    ctrl.SetStringSelection(sel)
+            self.refreshers.append(refresh)
             return self.wrap(parent, node, ctrl, 0, False)
         if k == 'LISTBOX':
             name = self.bind_name(node)
@@ -435,6 +501,12 @@ class _Builder:
                 if onchange:
                     onchange(event)
             ctrl.Bind(wx.EVT_LISTBOX, write)
+
+            def refresh(ctrl=ctrl, name=name, builder=self):
+                sel = builder.disp(builder.get_var(name, ''))
+                if sel and ctrl.GetStringSelection() != sel and sel in ctrl.GetItems():
+                    ctrl.SetStringSelection(sel)
+            self.refreshers.append(refresh)
             ctrl.SetMinSize(ctrl.FromDIP(wx.Size(180, 100)))
             return self.wrap(parent, node, ctrl, 1, True)
         if k == 'DATEBOX':
@@ -459,6 +531,19 @@ class _Builder:
                 if onchange:
                     onchange(event)
             ctrl.Bind(wx.EVT_DATE_CHANGED, write)
+
+            def refresh(ctrl=ctrl, name=name, builder=self):
+                cur = str(builder.get_var(name, '') or '')
+                try:
+                    if ctrl.GetValue().Format('%Y-%m-%d') != cur:
+                        parts = [int(x) for x in cur.split('-')]
+                        if len(parts) == 3:
+                            d = wx.DateTime()
+                            d.Set(parts[2], parts[1] - 1, parts[0])
+                            ctrl.SetValue(d)
+                except Exception:
+                    pass
+            self.refreshers.append(refresh)
             return self.wrap(parent, node, ctrl, 0, False)
         if k == 'TIMEBOX':
             name = self.bind_name(node)
@@ -479,12 +564,30 @@ class _Builder:
                     if onchange:
                         onchange(event)
                 ctrl.Bind(getattr(wx, 'EVT_TIME_CHANGED', wx.EVT_ANY), write)
+
+                def refresh(ctrl=ctrl, name=name, builder=self):
+                    cur = str(builder.get_var(name, '') or '')
+                    try:
+                        if ctrl.GetValue().Format('%H:%M') != cur:
+                            hh, mm = (cur.split(':') + ['0', '0'])[:2]
+                            t = wx.DateTime()
+                            t.Set(int(mm), int(hh))
+                            ctrl.SetValue(t)
+                    except Exception:
+                        pass
+                self.refreshers.append(refresh)
             else:
                 ctrl = wx.TextCtrl(parent, value=cur)
 
                 def write(event, ctrl=ctrl, name=name):
                     self.set_var(name, ctrl.GetValue())
                 ctrl.Bind(wx.EVT_TEXT, write)
+
+                def refresh(ctrl=ctrl, name=name, builder=self):
+                    cur = str(builder.get_var(name, '') or '')
+                    if ctrl.GetValue() != cur:
+                        ctrl.ChangeValue(cur)
+                self.refreshers.append(refresh)
             return self.wrap(parent, node, ctrl, 0, False)
         if k == 'IMAGE':
             name = self.bind_name(node)
@@ -549,6 +652,12 @@ class _Builder:
             def write(event, fp=fp, name=name):
                 self.set_var(name, fp.GetPath())
             fp.Bind(wx.EVT_FILEPICKER_CHANGED, write)
+
+            def refresh(fp=fp, name=name, builder=self):
+                p = str(builder.get_var(name, '') or '')
+                if fp.GetPath() != p:
+                    fp.SetPath(p)
+            self.refreshers.append(refresh)
             return self.wrap(parent, node, fp, 0, False)
         if k == 'FOLDERPICKER':
             name = self.bind_name(node)
@@ -558,6 +667,12 @@ class _Builder:
             def write(event, fp=fp, name=name):
                 self.set_var(name, fp.GetPath())
             fp.Bind(wx.EVT_DIRPICKER_CHANGED, write)
+
+            def refresh(fp=fp, name=name, builder=self):
+                p = str(builder.get_var(name, '') or '')
+                if fp.GetPath() != p:
+                    fp.SetPath(p)
+            self.refreshers.append(refresh)
             return self.wrap(parent, node, fp, 0, False)
         if k == 'COLORPICKER':
             name = self.bind_name(node)
@@ -572,6 +687,17 @@ class _Builder:
                 c = cp.GetColour()
                 self.set_var(name, '#%02X%02X%02X' % (c.Red(), c.Green(), c.Blue()))
             cp.Bind(wx.EVT_COLOURPICKER_CHANGED, write)
+
+            def refresh(cp=cp, name=name, builder=self):
+                cur = str(builder.get_var(name, '') or '')
+                try:
+                    c = cp.GetColour()
+                    hexv = '#%02X%02X%02X' % (c.Red(), c.Green(), c.Blue())
+                    if cur and hexv.upper() != cur.upper():
+                        cp.SetColour(wx.Colour(cur))
+                except Exception:
+                    pass
+            self.refreshers.append(refresh)
             return self.wrap(parent, node, cp, 0, False)
         if k in ('ALERT', 'NOTIFICATION', 'TOOLTIP'):
             return None
@@ -601,6 +727,16 @@ class _Builder:
             if onchange:
                 onchange(event)
         ctrl.Bind(wx.EVT_TEXT, write)
+
+        def refresh(ctrl=ctrl, name=name, builder=builder):
+            v = builder.get_var(name, '')
+            s = '' if v is None else str(v)
+            if ctrl.GetValue() != s:
+                ctrl.ChangeValue(s)
+        builder.refreshers.append(refresh)
+        tt = self.attr(node, 'TOOLTIP')
+        if tt is not None:
+            ctrl.SetToolTip(str(tt))
         if onsubmit:
             ctrl.Bind(wx.EVT_TEXT_ENTER, onsubmit)
         if k == 'TEXTAREA':

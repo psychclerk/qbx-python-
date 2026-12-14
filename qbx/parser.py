@@ -80,6 +80,10 @@ class Parser:
         while self.peek().kind in ('NEWLINE', 'COLON'):
             self.advance()
 
+    def skip_nl(self):
+        while self.peek().kind == 'NEWLINE':
+            self.advance()
+
     # ---- program / blocks ----------------------------------------------
     def parse_program(self):
         return self.parse_block(())
@@ -500,11 +504,16 @@ class Parser:
             t = self.peek()
             if t.kind == 'OP' and t.value == '(':
                 self.advance()
+                self.skip_nl()
                 args = []
                 if not self.at(')'):
-                    args.append(self.parse_gui_arg())
+                    args.append(self.parse_expr())
                     while self.accept(','):
-                        args.append(self.parse_gui_arg())
+                        self.skip_nl()
+                        if self.at(')'):
+                            break
+                        args.append(self.parse_expr())
+                    self.skip_nl()
                 self.expect(')')
                 e = Node('Call', e.line, e.col, func=e, args=args)
             elif t.kind == 'OP' and t.value == '[':
@@ -545,10 +554,15 @@ class Parser:
                 args = []
                 if self.at('('):
                     self.advance()
+                    self.skip_nl()
                     if not self.at(')'):
-                        args.append(self.parse_gui_arg())
+                        args.append(self.parse_expr())
                         while self.accept(','):
-                            args.append(self.parse_gui_arg())
+                            self.skip_nl()
+                            if self.at(')'):
+                                break
+                            args.append(self.parse_expr())
+                        self.skip_nl()
                     self.expect(')')
                 return Node('New', t.line, t.col, cls=cls, args=args)
             self.advance()
@@ -560,28 +574,36 @@ class Parser:
             return e
         if t.kind == 'OP' and t.value == '[':
             self.advance()
+            self.skip_nl()
             items = []
             if not self.at(']'):
                 items.append(self.parse_expr())
                 while self.accept(','):
+                    self.skip_nl()
                     if self.at(']'):
                         break
                     items.append(self.parse_expr())
+                self.skip_nl()
             self.expect(']')
             return Node('ListLit', t.line, t.col, items=items)
         if t.kind == 'OP' and t.value == '{':
             self.advance()
+            self.skip_nl()
             pairs = []
             if not self.at('}'):
                 while True:
+                    self.skip_nl()
                     key = self.parse_expr()
                     self.expect(kind='COLON')
+                    self.skip_nl()
                     val = self.parse_expr()
                     pairs.append((key, val))
                     if not self.accept(','):
                         break
+                    self.skip_nl()
                     if self.at('}'):
                         break
+                self.skip_nl()
             self.expect('}')
             return Node('DictLit', t.line, t.col, pairs=pairs)
         self.error('Unexpected %s in expression' %

@@ -59,8 +59,9 @@ END WINDOW
 ```
 
 See `bas_examples/` for `01_hello` through `06_stdlib`, the GUI demo
-`07_gui_demo.bas`, and the complete `PatientManager.bas` application
-(GUI + SQLite + table view).
+`07_gui_demo.bas`, the complete `PatientManager.bas` application
+(GUI + SQLite + table view), and `demogui.bas` — every widget, container,
+menu and event in one window.
 
 ## GUI notes (DPI awareness)
 
