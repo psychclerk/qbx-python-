@@ -601,9 +601,78 @@ def install_builtins(interp):
             ip.gui_api.quit()
         raise SystemExit(0)
 
+    def gui_yesno(ip, node, a):
+        msg = ' '.join(to_display(x) for x in a)
+        if ip.gui_api:
+            return ip.gui_api.yesno(msg)
+        ip.out.write('[YESNO] %s (no UI; returning TRUE)\n' % msg)
+        return True
+
+    def gui_confirm(ip, node, a):
+        msg = ' '.join(to_display(x) for x in a)
+        if ip.gui_api:
+            return ip.gui_api.confirm(msg)
+        ip.out.write('[CONFIRM] %s (no UI; returning TRUE)\n' % msg)
+        return True
+
+    def gui_input(ip, node, a):
+        prompt = to_display(a[0]) if a else 'Input:'
+        default = to_display(a[1]) if len(a) > 1 else ''
+        if ip.gui_api:
+            return ip.gui_api.input(prompt, default)
+        try:
+            return input(prompt + ' ')
+        except EOFError:
+            return None
+
+    def gui_fileopen(ip, node, a):
+        if ip.gui_api:
+            return ip.gui_api.fileopen(
+                to_display(a[0]) if a else 'Open File',
+                to_display(a[1]) if len(a) > 1 else '',
+                to_display(a[2]) if len(a) > 2 else '')
+        ip.out.write('[FILEOPEN] requires a GUI.\n')
+        return None
+
+    def gui_filesave(ip, node, a):
+        if ip.gui_api:
+            return ip.gui_api.filesave(
+                to_display(a[0]) if a else 'Save File',
+                to_display(a[1]) if len(a) > 1 else '',
+                to_display(a[2]) if len(a) > 2 else '')
+        ip.out.write('[FILESAVE] requires a GUI.\n')
+        return None
+
+    def gui_foldersel(ip, node, a):
+        if ip.gui_api:
+            return ip.gui_api.foldersel(
+                to_display(a[0]) if a else 'Select Folder',
+                to_display(a[1]) if len(a) > 1 else '')
+        ip.out.write('[FOLDERSEL] requires a GUI.\n')
+        return None
+
+    def gui_showdialog(ip, node, a):
+        name = to_display(a[0]) if a else _err('ArgError',
+                                               'GUI.SHOWDIALOG needs a dialog name.', node)
+        if ip.gui_api:
+            return ip.gui_api.showdialog(name)
+        ip.out.write('[SHOWDIALOG] %s (headless)\n' % name)
+        return None
+
+    def gui_showwindow(ip, node, a):
+        name = to_display(a[0]) if a else _err('ArgError',
+                                               'GUI.SHOWWINDOW needs a window name.', node)
+        if ip.gui_api:
+            return ip.gui_api.showwindow(name)
+        ip.out.write('[SHOWWINDOW] %s (headless)\n' % name)
+        return None
+
     env.declare('GUI', Namespace('GUI', {
         'ALERT': gui_alert, 'NOTIFY': gui_notify, 'CLOSE': gui_close,
-        'QUIT': gui_quit,
+        'QUIT': gui_quit, 'YESNO': gui_yesno, 'CONFIRM': gui_confirm,
+        'INPUT': gui_input, 'FILEOPEN': gui_fileopen,
+        'FILESAVE': gui_filesave, 'FOLDERSEL': gui_foldersel,
+        'SHOWDIALOG': gui_showdialog, 'SHOWWINDOW': gui_showwindow,
     }))
 
     bare = {

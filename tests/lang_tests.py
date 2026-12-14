@@ -80,6 +80,12 @@ WHILE TRUE
 WEND
 PRINT "after while"
 
+PRINT GUI.YESNO("Ok?")
+PRINT GUI.CONFIRM("Sure?")
+PRINT "Input: " + GUI.INPUT("Name?", "Bob")
+PRINT GUI.SHOWDIALOG("Nope")
+PRINT GUI.SHOWWINDOW("Nope")
+
 DIM x AS INT = 7
 IF x % 2 = 0 THEN
     PRINT "even"

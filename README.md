@@ -93,6 +93,11 @@ menu and event in one window.
   ONCLICK/ONCHANGE/ONSUBMIT/ONCLOSE, `GUI.ALERT/NOTIFY/CLOSE/QUIT`, TABLEVIEW,;
   TABLEVIEW row selection binds via `SEL var` (selected row DICT) and `SELINDEX var`
   CHART (bar/line/pie painted from CHART.* specs).
+- TOOLBAR with labelled/icon tools (`ICON ART_FILE_OPEN` via wx.ArtProvider or an image file), EXPAND attribute on any widget or container
+- CODEEDITOR — Scintilla (wx.stc) editor widget with QBX syntax highlighting, line numbers, two-way binding
+- TREEVIEW — renders a DICT/LIST hierarchy; `SEL var` receives the selected path
+- Child windows: DIALOG blocks are built lazily; `GUI.SHOWDIALOG(name)` / `GUI.SHOWWINDOW(name)` show them; `WINDOW ... HIDDEN TRUE` starts hidden; `GUI.CLOSE(name)` closes a named window
+- Common dialogs: `GUI.YESNO(msg)`, `GUI.CONFIRM(msg)` → BOOL, `GUI.INPUT(prompt, default)` → STRING, `GUI.FILEOPEN(title, wildcard, path)`, `GUI.FILESAVE(...)`, `GUI.FOLDERSEL(title, path)` → path or NULL; console fallbacks when headless
 - SQLite `DB.*` namespace with parameterised queries, transactions,
   BACKUP/RESTORE.
 - Standard library namespaces + bare helpers (`LEN`, `ABS`, `INT_PARSE`, ...).

@@ -6,21 +6,34 @@ WIDGET_KINDS = {
     'HEADING', 'LABEL', 'TEXTBOX', 'PASSWORD', 'NUMBERBOX', 'SPINBOX',
     'TEXTAREA', 'CHECKBOX', 'DROPDOWN', 'LISTBOX', 'DATEBOX', 'TIMEBOX',
     'BUTTON', 'SLIDER', 'IMAGE', 'PROGRESSBAR', 'BADGE', 'TABLEVIEW',
-    'LISTVIEW', 'CHART', 'FILEPICKER', 'FOLDERPICKER', 'COLORPICKER',
-    'MENUITEM',
+    'LISTVIEW', 'TREEVIEW', 'CODEEDITOR', 'CHART', 'FILEPICKER',
+    'FOLDERPICKER', 'COLORPICKER', 'MENUITEM', 'TOOL',
 }
 CONTAINER_KINDS = {
     'LAYOUT', 'PANEL', 'GROUP', 'TABCONTROL', 'SPLITTER', 'ROW', 'COLUMN',
-    'GRID', 'STACK', 'MENU', 'MENUBAR', 'TAB',
+    'GRID', 'STACK', 'MENU', 'MENUBAR', 'TAB', 'TOOLBAR',
 }
 WINDOW_KINDS = {'WINDOW', 'DIALOG'}
 ATTR_NAMES = {
-    'TITLE', 'SIZE', 'LABEL', 'PLACEHOLDER', 'MIN', 'MAX', 'VALUE',
+    'TITLE', 'SIZE', 'PLACEHOLDER', 'MIN', 'MAX', 'VALUE',
     'ONCLICK', 'ONCHANGE', 'ONSUBMIT', 'ONCLOSE', 'ITEMS', 'CHOICES',
     'COLS', 'TEXT', 'TOOLTIP', 'FORMAT', 'STEP', 'CHECKED', 'READONLY',
     'ENABLED', 'FLEX', 'SPAN', 'ICON', 'ORIENTATION',
     'SEL', 'SELINDEX',
+    'EXPAND', 'ICON', 'HIDDEN', 'WILDCARD', 'PROMPT',
 }
+
+WIDGETS_WITH_LABEL = {
+    'TEXTBOX', 'PASSWORD', 'NUMBERBOX', 'SPINBOX', 'TEXTAREA', 'CHECKBOX',
+    'DROPDOWN', 'LISTBOX', 'DATEBOX', 'TIMEBOX', 'SLIDER', 'IMAGE',
+    'PROGRESSBAR', 'TABLEVIEW', 'LISTVIEW', 'TREEVIEW', 'CODEEDITOR',
+    'FILEPICKER', 'FOLDERPICKER', 'COLORPICKER',
+}
+
+
+def is_attr_for(kind, u):
+    """LABEL is an attribute of input widgets, a widget kind elsewhere."""
+    return u in ATTR_NAMES or (u == 'LABEL' and kind in WIDGETS_WITH_LABEL)
 
 
 class Node:
@@ -710,16 +723,16 @@ class Parser:
         node = Node('GuiBlock', tok.line, tok.col, gkind=kind, args=args,
                     attrs={}, children=[])
         n = len(self.toks)
+        # same-line attributes first: e.g.  TOOL "New" ICON ART_NEW
+        while self.peek().kind == 'NAME' and \
+                is_attr_for(kind, self.peek().value.upper()):
+            at = self.advance()
+            value = None
+            if self.peek().kind not in ('NEWLINE', 'COLON', 'EOF'):
+                value = self.parse_gui_arg()
+            node.attrs[at.value.upper()] = value
         t = self.peek()
         if t.kind != 'NEWLINE':
-            # attributes on the same line, e.g.  BUTTON "Go" ONCLICK DOIT()
-            while self.peek().kind == 'NAME' and \
-                    self.peek().value.upper() in ATTR_NAMES:
-                at = self.advance()
-                value = None
-                if self.peek().kind not in ('NEWLINE', 'COLON', 'EOF'):
-                    value = self.parse_gui_arg()
-                node.attrs[at.value.upper()] = value
             return node
         t2 = self.toks[min(self.i + 1, n - 1)]
         t3 = self.toks[min(self.i + 2, n - 1)]
@@ -729,6 +742,6 @@ class Parser:
             self.advance()
             self.advance()
             return node
-        if t2.kind == 'NAME' and t2.value.upper() in ATTR_NAMES:
+        if t2.kind == 'NAME' and is_attr_for(kind, t2.value.upper()):
             self.parse_gui_body(node, kind, False)
         return node

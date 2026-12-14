@@ -1,7 +1,7 @@
 """DPI-aware wxPython renderer for QBX WINDOW/DIALOG blocks."""
 import os
 import sys
-from .runtime import QBXError, QList, QDict, Env, to_display
+from .runtime import QBXError, QList, QDict, Env, to_display, truthy
 
 try:
     import wx
@@ -76,14 +76,73 @@ if wx is not None:
             wx.MessageBox(str(msg), 'Alert', wx.OK | wx.ICON_WARNING)
 
         def notify(self, msg=''):
-            wx.MessageBox(str(msg), 'Notification', wx.OK | wx.ICON_INFORMATION)
+            wx.MessageBox(str(msg), 'Notification',
+                          wx.OK | wx.ICON_INFORMATION)
 
-        def close(self):
+        def close(self, name=None):
+            if name is not None:
+                fr = self.b.by_name.get(str(name).upper())
+                if fr:
+                    fr.Close(True)
+                return None
             if self.b.main_frame:
                 self.b.main_frame.Close(True)
+            return None
 
         def quit(self):
             wx.GetApp().Exit()
+
+        def yesno(self, msg=''):
+            r = wx.MessageBox(str(msg), 'Confirm',
+                              wx.YES_NO | wx.ICON_QUESTION)
+            return r == wx.YES
+
+        def confirm(self, msg=''):
+            r = wx.MessageBox(str(msg), 'Confirm',
+                              wx.OK_CANCEL | wx.ICON_QUESTION)
+            return r == wx.OK
+
+        def input(self, prompt='', default=''):
+            dlg = wx.TextEntryDialog(None, str(prompt), 'Input',
+                                     str(default or ''))
+            r = dlg.ShowModal()
+            val = dlg.GetValue()
+            dlg.Destroy()
+            return val if r == wx.ID_OK else None
+
+        def fileopen(self, title='Open File', wildcard='', path=''):
+            return self._filedlg(title, wildcard, path,
+                                 wx.FD_OPEN | wx.FD_FILE_MUST_EXIST)
+
+        def filesave(self, title='Save File', wildcard='', path=''):
+            return self._filedlg(title, wildcard, path,
+                                 wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT)
+
+        def _filedlg(self, title, wildcard, path, style):
+            path = str(path or '')
+            dlg = wx.FileDialog(
+                None, str(title),
+                defaultDir=os.path.dirname(path) if path else '',
+                defaultFile=os.path.basename(path) if path else '',
+                wildcard=str(wildcard) if wildcard else
+                'All files (*.*)|*.*', style=style)
+            r = dlg.ShowModal()
+            val = dlg.GetPath()
+            dlg.Destroy()
+            return val if r == wx.ID_OK else None
+
+        def foldersel(self, title='Select Folder', path=''):
+            dlg = wx.DirDialog(None, str(title), defaultPath=str(path or ''))
+            r = dlg.ShowModal()
+            val = dlg.GetPath()
+            dlg.Destroy()
+            return val if r == wx.ID_OK else None
+
+        def showdialog(self, name):
+            return self.b.show_dialog(str(name))
+
+        def showwindow(self, name):
+            return self.b.show_window(str(name))
 
 
 
@@ -94,10 +153,17 @@ class _Builder:
         self.refreshers = []
         self.frames = []
         self.main_frame = None
+        self.by_name = {}
+        self.dialogs = {}
+        self.built_dialogs = {}
         self.api = _GuiApi(self)
         interp.gui_api = self.api
         for wdef in interp.windows:
-            self.build_window(wdef)
+            if wdef.is_dialog:
+                self.dialogs[wdef.name.upper()] = wdef
+            else:
+                hidden = truthy(self.attr(wdef.gui, 'HIDDEN', False))
+                self.build_window(wdef, show=not hidden)
 
     # -- small helpers -----------------------------------------------------
     def eval(self, expr):
@@ -201,7 +267,27 @@ class _Builder:
             self._updating = False
 
     # -- windows ---------------------------------------------------------------
-    def build_window(self, wdef):
+    def show_dialog(self, name):
+        wdef = self.dialogs.get(str(name).upper())
+        if not wdef:
+            raise QBXError('NameError', "Undefined dialog '%s'." % name)
+        key = wdef.name.upper()
+        if key not in self.built_dialogs:
+            self.built_dialogs[key] = self.build_window(wdef, show=False)
+        fr = self.built_dialogs[key]
+        fr.Show(True)
+        fr.Raise()
+        return fr
+
+    def show_window(self, name):
+        fr = self.by_name.get(str(name).upper())
+        if not fr:
+            raise QBXError('NameError', "Undefined window '%s'." % name)
+        fr.Show(True)
+        fr.Raise()
+        return fr
+
+    def build_window(self, wdef, show=True):
         node = wdef.gui
         title = str(self.attr(node, 'TITLE', '') or '')
         frame = wx.Frame(None, title=title)
@@ -217,8 +303,10 @@ class _Builder:
         for child in node.children:
             if child.gkind == 'MENUBAR':
                 frame.SetMenuBar(self.build_menubar(frame, child))
+            elif child.gkind == 'TOOLBAR':
+                frame.SetToolBar(self.build_toolbar(frame, child))
         for child in node.children:
-            if child.gkind != 'MENUBAR':
+            if child.gkind not in ('MENUBAR', 'TOOLBAR'):
                 self.add_child(panel, sizer, child, grow=True)
         close_h = self.handler(node, 'ONCLOSE')
 
@@ -231,20 +319,22 @@ class _Builder:
         frame.Bind(wx.EVT_CLOSE, on_close)
         sizer.SetSizeHints(frame)
         frame.SetClientSize(frame.FromDIP(wx.Size(w, h)))
-        frame.Show()
-        frame.SendSizeEvent()
-        builder = self
-
-        def final_layout(frame=frame, panel=panel, builder=builder):
-            builder.refresh_all()
-            panel.GetSizer().Layout()
-            frame.Layout()
+        if show:
+            frame.Show()
             frame.SendSizeEvent()
+            builder = self
 
-        wx.CallAfter(final_layout)
+            def final_layout(frame=frame, panel=panel, builder=builder):
+                builder.refresh_all()
+                panel.GetSizer().Layout()
+                frame.Layout()
+                frame.SendSizeEvent()
+
+            wx.CallAfter(final_layout)
         self.frames.append(frame)
-        if self.main_frame is None:
+        if self.main_frame is None and not wdef.is_dialog:
             self.main_frame = frame
+        self.by_name[wdef.name.upper()] = frame
         return frame
 
     def build_menubar(self, frame, node):
@@ -271,6 +361,7 @@ class _Builder:
     def add_child(self, parent, sizer, node, grow=False):
         k = node.gkind
         border = self.dip(parent, 4)
+        grow = grow or truthy(self.attr(node, 'EXPAND', False))
         if k in ('LAYOUT', 'ROW', 'COLUMN', 'STACK'):
             orient = wx.VERTICAL
             arg0 = str(self.eval(node.args[0])).upper() if node.args else ''
@@ -349,6 +440,9 @@ class _Builder:
             if built is None:
                 return
             ctrl, prop, expand = built
+            ex = self.attr(node, 'EXPAND')
+            if ex is not None and truthy(ex):
+                prop, expand = 1, True
             flag = (wx.EXPAND | wx.ALL) if expand else wx.ALL
             sizer.Add(ctrl, prop, flag, border)
 
@@ -359,6 +453,35 @@ class _Builder:
         if arg0.kind == 'Str':
             return any(not isinstance(p, str) for p in arg0.parts)
         return False
+
+    def build_toolbar(self, frame, node):
+        tb = frame.CreateToolBar(wx.TB_HORIZONTAL | wx.TB_TEXT | wx.TB_FLAT)
+        bmpsize = int(self.attr(node, 'SIZE', 24) or 24)
+        for tool in node.children:
+            if tool.gkind != 'TOOL':
+                continue
+            label = str(self.eval(tool.args[0])) if tool.args else ''
+            bmp = self.resolve_bitmap(frame, self.attr(tool, 'ICON', ''), bmpsize)
+            tid = wx.NewIdRef()
+            tb.AddTool(tid, label, bmp, wx.NullBitmap, wx.ITEM_NORMAL, label, label)
+            h = self.handler(tool, 'ONCLICK')
+            if h:
+                frame.Bind(wx.EVT_TOOL, h, id=tid)
+        tb.Realize()
+        return tb
+
+    def resolve_bitmap(self, win, spec, size=24):
+        spec = str(spec or '')
+        want = win.FromDIP(wx.Size(size, size))
+        if spec.upper().startswith('ART_'):
+            aid = getattr(wx, spec.upper(), wx.ART_INFORMATION)
+            return wx.ArtProvider.GetBitmap(aid, wx.ART_TOOLBAR, want)
+        if spec and os.path.exists(spec):
+            img = wx.Image(spec, wx.BITMAP_TYPE_ANY)
+            if img.IsOk():
+                return wx.Bitmap(img).ConvertToImage().Scale(
+                    want.x, want.y, wx.IMAGE_QUALITY_HIGH).ConvertToBitmap()
+        return wx.ArtProvider.GetBitmap(wx.ART_NORMAL_FILE, wx.ART_TOOLBAR, want)
 
     # -- widgets -------------------------------------------------------------------
     def wrap(self, parent, node, ctrl, prop, expand):
@@ -755,6 +878,34 @@ class _Builder:
                     pass
             self.refreshers.append(refresh)
             return self.wrap(parent, node, cp, 0, False)
+        if k == 'CODEEDITOR':
+            name = self.bind_name(node)
+            import wx.stc as stc
+            from .styled import configure_qbx_stc
+            ctrl = stc.StyledTextCtrl(parent)
+            configure_qbx_stc(ctrl)
+            ctrl.SetText(str(self.get_var(name, '') or ''))
+            onchange = self.handler(node, 'ONCHANGE')
+            builder = self
+
+            def write(event, ctrl=ctrl, name=name, onchange=onchange,
+                      builder=builder):
+                if builder._updating:
+                    return
+                builder.set_var(name, ctrl.GetText())
+                if onchange:
+                    onchange(event)
+            ctrl.Bind(stc.EVT_STC_CHANGE, write)
+
+            def refresh(ctrl=ctrl, name=name, builder=builder):
+                v = str(builder.get_var(name, '') or '')
+                if ctrl.GetText() != v:
+                    ctrl.SetText(v)
+                    ctrl.Colourise(0, -1)
+            self.refreshers.append(refresh)
+            return ctrl, 1, True
+        if k == 'TREEVIEW':
+            return self.build_treeview(parent, node)
         if k in ('ALERT', 'NOTIFICATION', 'TOOLTIP'):
             return None
         raise QBXError('SyntaxError', 'Unknown widget %r.' % k,
@@ -858,6 +1009,51 @@ class _Builder:
         refresh()
         lc.SetMinSize(lc.FromDIP(wx.Size(360, 140)))
         return self.wrap(parent, node, lc, 1, True)
+
+    def build_treeview(self, parent, node):
+        name = self.bind_name(node)
+        tv = wx.TreeCtrl(parent)
+        builder = self
+        sel_e = node.attrs.get('SEL')
+        sel_var = sel_e.name if sel_e is not None and sel_e.kind == 'Var' \
+            else None
+
+        def build_items(tv, parent_id, v):
+            items = v.data if isinstance(v, QDict) else \
+                v.items if isinstance(v, QList) else []
+            for k, val in (items.items() if isinstance(items, dict)
+                           else enumerate(items)):
+                key = builder.disp(k)
+                if isinstance(val, (QDict, QList, dict, list)):
+                    child = tv.AppendItem(parent_id, key)
+                    build_items(tv, child, val)
+                else:
+                    tv.AppendItem(parent_id, key + ': ' + builder.disp(val))
+
+        def refresh(tv=tv, name=name, builder=builder):
+            v = builder.get_var(name, None)
+            if not isinstance(v, (QDict, QList)):
+                return
+            tv.DeleteAllItems()
+            root = tv.AddRoot('root')
+            build_items(tv, root, v)
+            tv.ExpandAllChildren(root)
+
+        def on_select(event, tv=tv, builder=builder, sel_var=sel_var):
+            item = event.GetItem()
+            if sel_var and item.IsOk():
+                path = []
+                while item.IsOk():
+                    path.append(tv.GetItemText(item))
+                    item = tv.GetItemParent(item)
+                builder.set_module_var(sel_var, '/'.join(reversed(path)))
+            event.Skip()
+
+        tv.Bind(wx.EVT_TREE_SEL_CHANGED, on_select)
+        self.refreshers.append(refresh)
+        refresh()
+        tv.SetMinSize(tv.FromDIP(wx.Size(220, 120)))
+        return self.wrap(parent, node, tv, 1, True)
 
 
 

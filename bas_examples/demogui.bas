@@ -21,11 +21,14 @@ DIM theme_color AS STRING = "#4472C4"
 DIM image_path AS STRING = ""
 DIM team AS LIST = []
 DIM team_table AS LIST = []
-DIM sales_chart AS DICT
+DIM selected_row AS DICT = NULL
+DIM org_tree AS DICT = {"Company": {"Engineering": {"IDE": "QBX IDE", "Runtime": "Interpreter"}, "Sales": {"West": 12, "East": 8}}}
+DIM code AS STRING = "DIM name AS STRING = \"World\"\nPRINT \"Hello \" + name\n"
+DIM selected_node AS STRING = ""
 
 WINDOW Main
     TITLE "QBX GUI Elements Demo"
-    SIZE 940, 680
+    SIZE 1000, 700
 
     MENUBAR
         MENU "File"
@@ -37,12 +40,55 @@ WINDOW Main
                 ONCLICK EXIT_APP()
             END MENUITEM
         END MENU
+        MENU "Dialogs"
+            MENUITEM "Yes / No..."
+                ONCLICK ASK_YESNO()
+            END MENUITEM
+            MENUITEM "Confirm..."
+                ONCLICK ASK_CONFIRM()
+            END MENUITEM
+            MENUITEM "Input..."
+                ONCLICK ASK_INPUT()
+            END MENUITEM
+            MENUITEM "File Open..."
+                ONCLICK PICK_FILE()
+            END MENUITEM
+            MENUITEM "File Save..."
+                ONCLICK SAVE_FILE()
+            END MENUITEM
+            MENUITEM "Folder Select..."
+                ONCLICK PICK_FOLDER()
+            END MENUITEM
+        END MENU
+        MENU "Windows"
+            MENUITEM "Show About (child window)"
+                ONCLICK SHOW_ABOUT_WINDOW()
+            END MENUITEM
+            MENUITEM "Show Edit Record (dialog)"
+                ONCLICK SHOW_EDIT_DIALOG()
+            END MENUITEM
+        END MENU
         MENU "Help"
             MENUITEM "About"
                 ONCLICK ABOUT()
             END MENUITEM
         END MENU
     END MENUBAR
+
+    TOOLBAR
+        TOOL "New" ICON ART_NEW
+            ONCLICK RESET_FORM()
+        END TOOL
+        TOOL "Open" ICON ART_FILE_OPEN
+            ONCLICK PICK_FILE()
+        END TOOL
+        TOOL "Save" ICON ART_FILE_SAVE
+            ONCLICK SAVE_FILE()
+        END TOOL
+        TOOL "Run" ICON ART_GO_FORWARD
+            ONCLICK APPLY_RECORD()
+        END TOOL
+    END TOOLBAR
 
     LAYOUT HORIZONTAL
         LAYOUT VERTICAL
@@ -105,20 +151,11 @@ WINDOW Main
                     END TIMEBOX
                     TEXTAREA notes
                         LABEL "Notes"
+                        EXPAND TRUE
                     END TEXTAREA
                 END LAYOUT
             END TAB
-            TAB "Files"
-                LAYOUT VERTICAL
-                    FILEPICKER document
-                        LABEL "Document"
-                    END FILEPICKER
-                    FOLDERPICKER folder
-                        LABEL "Working Folder"
-                    END FOLDERPICKER
-                END LAYOUT
-            END TAB
-            TAB "Data & Charts"
+            TAB "Data"
                 LAYOUT VERTICAL
                     BADGE badge
                     END BADGE
@@ -126,11 +163,28 @@ WINDOW Main
                         LABEL "Progress"
                         MAX 100
                     END PROGRESSBAR
-                    CHART sales_chart
-                    END CHART
                     TABLEVIEW team_table
+                        SEL selected_row
+                        EXPAND TRUE
                     END TABLEVIEW
+                    LISTVIEW team
+                    END LISTVIEW
+                    EXPAND TRUE
                 END LAYOUT
+            END TAB
+            TAB "Tree & Code"
+                SPLITTER HORIZONTAL
+                    TREEVIEW org_tree
+                        SEL selected_node
+                    END TREEVIEW
+                    CODEEDITOR code
+                        LABEL "QBX source"
+                    END CODEEDITOR
+                END SPLITTER
+            END TAB
+            TAB "Chart"
+                CHART sales_chart
+                END CHART
             END TAB
         END TABCONTROL
     END LAYOUT
@@ -153,8 +207,44 @@ WINDOW Main
         END ROW
         LABEL status
         END LABEL
-        LISTVIEW team
-        END LISTVIEW
+    END LAYOUT
+END WINDOW
+
+DIALOG EditRecord
+    TITLE "Edit Record"
+    SIZE 420, 240
+
+    LAYOUT VERTICAL
+        TEXTBOX edit_text
+            LABEL "Value"
+            PLACEHOLDER "Change me"
+        END TEXTBOX
+        CHECKBOX edit_flag
+            LABEL "Enabled"
+        END CHECKBOX
+        ROW
+            BUTTON "OK"
+                ONCLICK DIALOG_OK()
+            END BUTTON
+            BUTTON "Cancel"
+                ONCLICK DIALOG_CANCEL()
+            END BUTTON
+        END ROW
+    END LAYOUT
+END DIALOG
+
+WINDOW About
+    TITLE "About QBX Demo"
+    SIZE 360, 200
+    HIDDEN TRUE
+
+    LAYOUT VERTICAL
+        HEADING "QBX GUI Elements Demo"
+        LABEL "Every widget, container, menu, dialog"
+        LABEL "and event in one program."
+        BUTTON "Close"
+            ONCLICK CLOSE_ABOUT()
+        END BUTTON
     END LAYOUT
 END WINDOW
 
@@ -172,8 +262,7 @@ SUB ADD_ROW()
         RETURN
     END IF
     team.ADD(full_name + " (" + department + ")")
-    team_table.ADD({"name": full_name, "age": age, "dept": department,
-                    "level": level})
+    team_table.ADD({"name": full_name, "age": age, "dept": department, "level": level})
     progress = progress + 10
     IF progress > 100 THEN
         progress = 100
@@ -183,8 +272,7 @@ SUB ADD_ROW()
 END SUB
 
 SUB SHOW_CHART()
-    sales_chart = CHART.BAR(["Q1", "Q2", "Q3", "Q4"], [12, 19, 8, 23],
-                            "Sales by quarter")
+    sales_chart = CHART.BAR(["Q1", "Q2", "Q3", "Q4"], [12, 19, 8, 23], "Sales by quarter")
     status = "Chart updated"
 END SUB
 
@@ -205,10 +293,89 @@ SUB RESET_FORM()
     badge = "DEMO"
 END SUB
 
+SUB ASK_YESNO()
+    IF GUI.YESNO("Do you want to reset the form?") THEN
+        RESET_FORM()
+    ELSE
+        status = "Reset cancelled"
+    END IF
+END SUB
+
+SUB ASK_CONFIRM()
+    IF GUI.CONFIRM("Add a demo row now?") THEN
+        ADD_ROW()
+    ELSE
+        status = "Confirmed no"
+    END IF
+END SUB
+
+SUB ASK_INPUT()
+    DIM answer AS STRING = GUI.INPUT("What is your name?", full_name)
+    IF answer != "" THEN
+        full_name = answer
+        status = "Input dialog returned: " + answer
+    END IF
+END SUB
+
+SUB PICK_FILE()
+    DIM f AS STRING = GUI.FILEOPEN("Choose a file", "All files (*.*)|*.*", document)
+    IF f != "" THEN
+        document = f
+        status = "Selected file: " + f
+    ELSE
+        status = "File open cancelled"
+    END IF
+END SUB
+
+SUB SAVE_FILE()
+    DIM f AS STRING = GUI.FILESAVE("Save report as", "QBX files (*.bas)|*.bas|All files (*.*)|*.*", "report.bas")
+    IF f != "" THEN
+        FILE.WRITE(f, "QBX report " + DATE.NOW() + "\n")
+        status = "Saved " + f
+    ELSE
+        status = "File save cancelled"
+    END IF
+END SUB
+
+SUB PICK_FOLDER()
+    DIM d AS STRING = GUI.FOLDERSEL("Choose working folder", folder)
+    IF d != "" THEN
+        folder = d
+        status = "Folder: " + d
+    ELSE
+        status = "Folder select cancelled"
+    END IF
+END SUB
+
+SUB SHOW_ABOUT_WINDOW()
+    GUI.SHOWWINDOW("About")
+END SUB
+
+SUB CLOSE_ABOUT()
+    GUI.CLOSE("About")
+END SUB
+
+SUB SHOW_EDIT_DIALOG()
+    edit_text = full_name
+    edit_flag = NOT smoker
+    GUI.SHOWDIALOG("EditRecord")
+END SUB
+
+SUB DIALOG_OK()
+    full_name = edit_text
+    smoker = NOT edit_flag
+    status = "Dialog applied: " + full_name
+    GUI.CLOSE("EditRecord")
+END SUB
+
+SUB DIALOG_CANCEL()
+    GUI.CLOSE("EditRecord")
+END SUB
+
 SUB EXIT_APP()
     GUI.QUIT()
 END SUB
 
 SUB ABOUT()
-    GUI.ALERT("QBX GUI Elements Demo\nEvery widget, container and event in one window.")
+    GUI.ALERT("QBX GUI Elements Demo\nEvery widget, container, menu, dialog\nand event in one program.")
 END SUB
