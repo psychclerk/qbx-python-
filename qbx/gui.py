@@ -1,7 +1,7 @@
 """DPI-aware wxPython renderer for QBX WINDOW/DIALOG blocks."""
 import os
 import sys
-from .runtime import QBXError, QList, QDict, to_display
+from .runtime import QBXError, QList, QDict, Env, to_display
 
 try:
     import wx
@@ -10,6 +10,18 @@ except ImportError:
 
 PIE_COLORS = ['#4472C4', '#ED7D31', '#A5A5A5', '#FFC000', '#5B9BD5',
               '#70AD47', '#264478', '#9E480E']
+
+
+def _adv(cls_name):
+    '''wx core first, then wx.adv (DatePickerCtrl/TimePickerCtrl live there).'''
+    cls = getattr(wx, cls_name, None)
+    if cls is None:
+        try:
+            import wx.adv
+            cls = getattr(wx.adv, cls_name, None)
+        except ImportError:
+            cls = None
+    return cls
 
 
 def check_wx():
@@ -104,6 +116,16 @@ class _Builder:
 
     def set_var(self, name, value):
         if self._updating:
+            return
+        try:
+            self.interp.set_var(name, value, self.interp.env, _DUMMY)
+        except QBXError:
+            pass
+
+    def set_module_var(self, name, value):
+        entry = self.interp.env.vars.get(name.upper())
+        if entry is not None and not isinstance(entry[2], Env):
+            entry[0] = value
             return
         try:
             self.interp.set_var(name, value, self.interp.env, _DUMMY)
@@ -511,7 +533,12 @@ class _Builder:
             return self.wrap(parent, node, ctrl, 1, True)
         if k == 'DATEBOX':
             name = self.bind_name(node)
-            ctrl = wx.DatePickerCtrl(parent)
+            dp = _adv('DatePickerCtrl')
+            if dp is None:
+                raise QBXError('RuntimeError',
+                               'DatePickerCtrl is not available in this wx build.',
+                               node.line, node.col)
+            ctrl = dp(parent)
             cur = str(self.get_var(name, '') or '')
 
             def set_value(ctrl=ctrl, cur=cur):
@@ -548,8 +575,9 @@ class _Builder:
         if k == 'TIMEBOX':
             name = self.bind_name(node)
             cur = str(self.get_var(name, '') or '')
-            if hasattr(wx, 'TimePickerCtrl'):
-                ctrl = wx.TimePickerCtrl(parent)
+            tp = _adv('TimePickerCtrl')
+            if tp is not None:
+                ctrl = tp(parent)
                 try:
                     hh, mm = (cur.split(':') + ['0', '0'])[:2]
                     t = wx.DateTime()
@@ -749,10 +777,34 @@ class _Builder:
         name = self.bind_name(node)
         lc = wx.ListCtrl(parent, style=wx.LC_REPORT)
         builder = self
+        sel_var = None
+        sel_e = node.attrs.get('SEL')
+        if sel_e is not None and sel_e.kind == 'Var':
+            sel_var = sel_e.name
+        selidx_var = None
+        sidx_e = node.attrs.get('SELINDEX')
+        if sidx_e is not None and sidx_e.kind == 'Var':
+            selidx_var = sidx_e.name
+        selidx_var = selidx_var or sel_var
 
-        def refresh(lc=lc, name=name, builder=builder):
+        def on_select(event, lc=lc, builder=builder, sel_var=sel_var,
+                      selidx_var=selidx_var):
+            idx = lc.GetFirstSelected()
+            sel = lc.GetItemData(idx) if idx != -1 else None
+            if sel_var:
+                builder.set_module_var(sel_var, sel)
+            if selidx_var:
+                builder.set_module_var(selidx_var, idx if idx != -1 else -1)
+            event.Skip()
+
+        lc.Bind(wx.EVT_LIST_ITEM_SELECTED, on_select)
+        lc.Bind(wx.EVT_LIST_ITEM_DESELECTED, on_select)
+
+        def refresh(lc=lc, name=name, builder=builder, selidx_var=selidx_var):
             v = builder.get_var(name, None)
             rows = v.items if isinstance(v, QList) else []
+            rows = [r for r in rows]
+            keep = lc.GetFirstSelected()
             cols = []
             if rows and isinstance(rows[0], QDict):
                 cols = list(rows[0].data.keys())
@@ -763,15 +815,20 @@ class _Builder:
                 lc.InsertColumn(ci, str(c))
                 lc.SetColumnWidth(ci, lc.FromDIP(130))
             for r in rows:
-                data = r.data if isinstance(r, QDict) else r if isinstance(r, dict) else {}
+                data = r.data if isinstance(r, QDict) else \
+                    r if isinstance(r, dict) else {}
                 idx = lc.InsertItem(lc.GetItemCount(),
                                     builder.disp(data.get(cols[0]) if cols else ''))
+                lc.SetItemData(idx, r)
                 for ci in range(1, len(cols)):
                     lc.SetItem(idx, ci, builder.disp(data.get(cols[ci])))
+            if selidx_var and keep != -1 and keep < lc.GetItemCount():
+                lc.Select(keep)
         self.refreshers.append(refresh)
         refresh()
         lc.SetMinSize(lc.FromDIP(wx.Size(360, 140)))
         return self.wrap(parent, node, lc, 1, True)
+
 
 
 # -- chart painting -------------------------------------------------------------

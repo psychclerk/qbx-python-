@@ -19,6 +19,7 @@ ATTR_NAMES = {
     'ONCLICK', 'ONCHANGE', 'ONSUBMIT', 'ONCLOSE', 'ITEMS', 'CHOICES',
     'COLS', 'TEXT', 'TOOLTIP', 'FORMAT', 'STEP', 'CHECKED', 'READONLY',
     'ENABLED', 'FLEX', 'SPAN', 'ICON', 'ORIENTATION',
+    'SEL', 'SELINDEX',
 }
 
 
@@ -547,7 +548,7 @@ class Parser:
                 return Node('Bool', t.line, t.col, value=False)
             if u == 'NULL':
                 self.advance()
-                return Node('Null', t.line, t.col)
+                return Node('Null', t.line, t.col, value=None)
             if u == 'NEW':
                 self.advance()
                 cls = self.expect(kind='NAME').value

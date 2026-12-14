@@ -6,6 +6,7 @@ DIM patient_age AS INT = 0
 DIM search_text AS STRING = ""
 DIM status_text AS STRING = "Ready."
 DIM db_file AS STRING = "patients.db"
+DIM selected_patient AS DICT = NULL
 
 DB.OPEN(db_file)
 DB.EXECUTE("CREATE TABLE IF NOT EXISTS patients (id INTEGER PRIMARY KEY, name TEXT, age INTEGER)")
@@ -42,6 +43,7 @@ WINDOW Main
         END ROW
 
         TABLEVIEW patients
+            SEL selected_patient
         END TABLEVIEW
 
         LABEL status_text
@@ -65,12 +67,12 @@ SUB SAVE_PATIENT()
 END SUB
 
 SUB DELETE_PATIENT()
-    IF patients.COUNT = 0 THEN
-        GUI.ALERT("No patients to delete.")
+    IF selected_patient = NULL THEN
+        GUI.ALERT("Select a patient row first.")
         RETURN
     END IF
-    DIM victim AS DICT = patients[patients.COUNT - 1]
-    DB.EXECUTE("DELETE FROM patients WHERE id = ?", [victim.id])
+    DB.EXECUTE("DELETE FROM patients WHERE id = ?", [selected_patient.id])
+    selected_patient = NULL
     LOAD_PATIENTS()
 END SUB
 
