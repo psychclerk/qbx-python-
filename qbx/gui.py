@@ -1,0 +1,715 @@
+"""DPI-aware wxPython renderer for QBX WINDOW/DIALOG blocks."""
+import os
+from .runtime import QBXError, QList, QDict, to_display
+
+try:
+    import wx
+except ImportError:
+    wx = None
+
+PIE_COLORS = ['#4472C4', '#ED7D31', '#A5A5A5', '#FFC000', '#5B9BD5',
+              '#70AD47', '#264478', '#9E480E']
+
+
+def check_wx():
+    if wx is None:
+        raise QBXError('RuntimeError',
+                       'wxPython is required for GUI programs. '
+                       'Install it with: pip install wxPython')
+
+
+def run(interp):
+    check_wx()
+    app = _QbxApp(interp)
+    if not app.builder or not app.builder.frames:
+        return
+    app.MainLoop()
+
+
+if wx is not None:
+    class _QbxApp(wx.App):
+        def __init__(self, interp):
+            self.interp = interp
+            super().__init__(False)
+
+        def OnInit(self):
+            self.builder = _Builder(self.interp)
+            return bool(self.builder.frames)
+
+
+    class _GuiApi:
+        def __init__(self, builder):
+            self.b = builder
+
+        def alert(self, msg=''):
+            wx.MessageBox(str(msg), 'Alert', wx.OK | wx.ICON_WARNING)
+
+        def notify(self, msg=''):
+            wx.MessageBox(str(msg), 'Notification', wx.OK | wx.ICON_INFORMATION)
+
+        def close(self):
+            if self.b.main_frame:
+                self.b.main_frame.Close(True)
+
+        def quit(self):
+            wx.GetApp().Exit()
+
+
+
+class _Builder:
+    def __init__(self, interp):
+        self.interp = interp
+        self.refreshers = []
+        self.frames = []
+        self.main_frame = None
+        self.api = _GuiApi(self)
+        interp.gui_api = self.api
+        for wdef in interp.windows:
+            self.build_window(wdef)
+
+    # -- small helpers -----------------------------------------------------
+    def eval(self, expr):
+        return self.interp.eval(expr, self.interp.env)
+
+    def attr(self, node, name, default=None):
+        e = node.attrs.get(name.upper())
+        if e is None:
+            return default
+        return self.eval(e)
+
+    def bind_name(self, node):
+        if node.args:
+            a0 = node.args[0]
+            if a0.kind == 'Var':
+                return a0.name
+            v = self.eval(a0)
+            if isinstance(v, str):
+                return v
+        raise QBXError('SyntaxError', '%s requires a variable name.' % node.gkind,
+                       node.line, node.col)
+
+    def get_var(self, name, default=None):
+        try:
+            return self.interp.get_var(name, self.interp.env, _DUMMY)
+        except QBXError:
+            return default
+
+    def set_var(self, name, value):
+        try:
+            self.interp.set_var(name, value, self.interp.env, _DUMMY)
+        except QBXError:
+            pass
+
+    def disp(self, v):
+        return to_display(v)
+
+    def dip(self, win, v):
+        try:
+            return win.FromDIP(int(v))
+        except Exception:
+            return int(v)
+
+    # -- events --------------------------------------------------------------
+    def handler(self, node, attrname):
+        expr = node.attrs.get(attrname)
+        if expr is None:
+            return None
+        if expr.kind == 'Call' and expr.func.kind == 'Var':
+            sub = expr.func.name
+        elif expr.kind == 'Var':
+            sub = expr.name
+        else:
+            raise QBXError('SyntaxError', '%s expects SUBNAME().' % attrname,
+                           expr.line, expr.col)
+        builder = self
+
+        def cb(event):
+            try:
+                builder.interp.call_by_name(sub, [], expr)
+            except SystemExit:
+                wx.GetApp().Exit()
+                return
+            except QBXError as e:
+                e.filename = e.filename or builder.interp.filename
+                wx.MessageBox(e.format(), 'QBX Error', wx.OK | wx.ICON_ERROR)
+            except Exception as e:
+                wx.MessageBox('ERROR [RuntimeError]: %s' % e, 'QBX Error',
+                              wx.OK | wx.ICON_ERROR)
+            builder.refresh_all()
+            if event is not None:
+                try:
+                    event.Skip()
+                except Exception:
+                    pass
+        return cb
+
+    def refresh_all(self):
+        for fn in list(self.refreshers):
+            try:
+                fn()
+            except Exception:
+                pass
+
+    # -- windows ---------------------------------------------------------------
+    def build_window(self, wdef):
+        node = wdef.gui
+        title = str(self.attr(node, 'TITLE', '') or '')
+        frame = wx.Frame(None, title=title)
+        size = self.attr(node, 'SIZE')
+        if isinstance(size, QList) and len(size.items) >= 2:
+            w, h = int(size.items[0]), int(size.items[1])
+        else:
+            w, h = (640, 480) if wdef.is_dialog else (800, 600)
+        frame.SetClientSize(frame.FromDIP(wx.Size(w, h)))
+        panel = wx.Panel(frame)
+        sizer = wx.BoxSizer(wx.VERTICAL)
+        panel.SetSizer(sizer)
+        for child in node.children:
+            if child.gkind == 'MENUBAR':
+                frame.SetMenuBar(self.build_menubar(frame, child))
+        for child in node.children:
+            if child.gkind != 'MENUBAR':
+                self.add_child(panel, sizer, child, grow=True)
+        close_h = self.handler(node, 'ONCLOSE')
+
+        def on_close(event, h=close_h):
+            if h is not None:
+                h(event)
+            else:
+                event.Skip()
+
+        frame.Bind(wx.EVT_CLOSE, on_close)
+        frame.Show()
+        self.frames.append(frame)
+        if self.main_frame is None:
+            self.main_frame = frame
+        return frame
+
+    def build_menubar(self, frame, node):
+        mb = wx.MenuBar()
+        for menu in node.children:
+            if menu.gkind != 'MENU':
+                continue
+            m = wx.Menu()
+            title = str(self.eval(menu.args[0])) if menu.args else 'Menu'
+            for item in menu.children:
+                if item.gkind == 'MENUITEM':
+                    label = str(self.eval(item.args[0])) if item.args else '-'
+                    if label == '-':
+                        m.AppendSeparator()
+                        continue
+                    mi = m.Append(-1, label)
+                    h = self.handler(item, 'ONCLICK')
+                    if h:
+                        frame.Bind(wx.EVT_MENU, h, mi)
+            mb.Append(m, title)
+        return mb
+
+    # -- containers ---------------------------------------------------------------
+    def add_child(self, parent, sizer, node, grow=False):
+        k = node.gkind
+        border = self.dip(parent, 4)
+        if k in ('LAYOUT', 'ROW', 'COLUMN', 'STACK'):
+            orient = wx.VERTICAL
+            arg0 = str(self.eval(node.args[0])).upper() if node.args else ''
+            if k == 'ROW':
+                orient = wx.HORIZONTAL
+            elif k == 'COLUMN' or k == 'STACK':
+                orient = wx.VERTICAL
+            if arg0 == 'VERTICAL':
+                orient = wx.VERTICAL
+            elif arg0 == 'HORIZONTAL':
+                orient = wx.HORIZONTAL
+            sub = wx.BoxSizer(orient)
+            for child in node.children:
+                self.add_child(parent, sub, child, grow=True)
+            sizer.Add(sub, 1 if grow else 0, wx.EXPAND | wx.ALL, border)
+        elif k == 'PANEL':
+            panel = wx.Panel(parent)
+            ps = wx.BoxSizer(wx.VERTICAL)
+            panel.SetSizer(ps)
+            for child in node.children:
+                self.add_child(panel, ps, child, grow=True)
+            sizer.Add(panel, 1 if grow else 0, wx.EXPAND | wx.ALL, border)
+        elif k == 'GROUP':
+            label = str(self.eval(node.args[0])) if node.args else ''
+            box = wx.StaticBoxSizer(wx.VERTICAL, parent, label=label)
+            sb = box.GetStaticBox()
+            for child in node.children:
+                self.add_child(sb, box, child, grow=True)
+            sizer.Add(box, 1 if grow else 0, wx.EXPAND | wx.ALL, border)
+        elif k == 'GRID':
+            cols = int(self.attr(node, 'COLS', 2) or 2)
+            gs = wx.GridSizer(cols, self.dip(parent, 4), self.dip(parent, 4))
+            for child in node.children:
+                self.add_child(parent, gs, child, grow=True)
+            sizer.Add(gs, 1 if grow else 0, wx.EXPAND | wx.ALL, border)
+        elif k == 'TABCONTROL':
+            nb = wx.Notebook(parent)
+            for tab in node.children:
+                if tab.gkind != 'TAB':
+                    continue
+                title = str(self.eval(tab.args[0])) if tab.args else 'Tab'
+                page = wx.Panel(nb)
+                ps = wx.BoxSizer(wx.VERTICAL)
+                page.SetSizer(ps)
+                for child in tab.children:
+                    self.add_child(page, ps, child, grow=True)
+                nb.AddPage(page, title)
+            sizer.Add(nb, 1 if grow else 0, wx.EXPAND | wx.ALL, border)
+        elif k == 'SPLITTER':
+            sp = wx.SplitterWindow(parent, style=wx.SP_LIVE_UPDATE)
+            kids = list(node.children)
+            p1 = wx.Panel(sp)
+            s1 = wx.BoxSizer(wx.VERTICAL)
+            p1.SetSizer(s1)
+            if kids:
+                self.add_child(p1, s1, kids[0], grow=True)
+            if len(kids) > 1:
+                p2 = wx.Panel(sp)
+                s2 = wx.BoxSizer(wx.VERTICAL)
+                p2.SetSizer(s2)
+                self.add_child(p2, s2, kids[1], grow=True)
+                sp.SetMinimumPaneSize(self.dip(sp, 60))
+                horiz = str(self.eval(node.args[0])).upper() == 'HORIZONTAL' \
+                    if node.args else False
+                if horiz:
+                    sp.SplitHorizontally(p1, p2)
+                else:
+                    sp.SplitVertically(p1, p2)
+            else:
+                sp.Initialize(p1)
+            sizer.Add(sp, 1 if grow else 0, wx.EXPAND | wx.ALL, border)
+        elif k == 'MENUBAR':
+            pass
+        else:
+            built = self.build_widget(parent, node)
+            if built is None:
+                return
+            ctrl, prop, expand = built
+            flag = (wx.EXPAND | wx.ALL) if expand else wx.ALL
+            sizer.Add(ctrl, prop, flag, border)
+
+    # -- widgets -------------------------------------------------------------------
+    def wrap(self, parent, node, ctrl, prop, expand):
+        lbl = self.attr(node, 'LABEL')
+        if lbl is None:
+            return ctrl, prop, expand
+        box = wx.BoxSizer(wx.VERTICAL)
+        box.Add(wx.StaticText(parent, label=str(lbl)), 0)
+        box.Add(ctrl, 1 if expand else 0, wx.EXPAND)
+        return box, prop, expand
+
+    def build_widget(self, parent, node):
+        k = node.gkind
+        if k == 'HEADING':
+            st = wx.StaticText(parent,
+                               label=str(self.eval(node.args[0])) if node.args else '')
+            f = st.GetFont()
+            f = f.Bold()
+            f.SetPointSize(max(10, int(f.GetPointSize() * 1.4)))
+            st.SetFont(f)
+            return st, 0, False
+        if k == 'LABEL':
+            txt = str(self.eval(node.args[0])) if node.args else ''
+            st = wx.StaticText(parent, label=txt)
+            return st, 0, False
+        if k == 'BADGE':
+            name = self.bind_name(node) if node.args and node.args[0].kind == 'Var' \
+                else None
+            txt = str(self.get_var(name, '')) if name else \
+                (str(self.eval(node.args[0])) if node.args else '')
+            st = wx.StaticText(parent, label=txt)
+            st.SetBackgroundColour(wx.Colour('#FFC000'))
+            st.SetForegroundColour(wx.BLACK)
+            return st, 0, False
+        if k == 'BUTTON':
+            label = str(self.eval(node.args[0])) if node.args else 'OK'
+            b = wx.Button(parent, label=label)
+            h = self.handler(node, 'ONCLICK')
+            if h:
+                b.Bind(wx.EVT_BUTTON, h)
+            return b, 0, False
+        if k in ('TEXTBOX', 'PASSWORD', 'TEXTAREA'):
+            return self.build_textlike(parent, node, k)
+        if k in ('NUMBERBOX', 'SPINBOX'):
+            name = self.bind_name(node)
+            mn = int(self.attr(node, 'MIN', 0) or 0)
+            mx = int(self.attr(node, 'MAX', 100) or 100)
+            if mx <= mn:
+                mx = mn + 100
+            try:
+                cur = int(self.get_var(name, mn))
+            except (TypeError, ValueError):
+                cur = mn
+            cur = max(mn, min(cur, mx))
+            ctrl = wx.SpinCtrl(parent, min=mn, max=mx, initial=cur)
+            onchange = self.handler(node, 'ONCHANGE')
+
+            def write(event, ctrl=ctrl, name=name, onchange=onchange):
+                self.set_var(name, int(ctrl.GetValue()))
+                if onchange:
+                    onchange(event)
+            ctrl.Bind(wx.EVT_SPINCTRL, write)
+            ctrl.Bind(wx.EVT_TEXT, write)
+            return self.wrap(parent, node, ctrl, 0, False)
+        if k == 'CHECKBOX':
+            name = self.bind_name(node)
+            lbl = self.attr(node, 'LABEL', name)
+            cb = wx.CheckBox(parent, label=str(lbl or name))
+            cb.SetValue(bool(self.get_var(name, False)))
+            onchange = self.handler(node, 'ONCHANGE')
+
+            def write(event, cb=cb, name=name, onchange=onchange):
+                self.set_var(name, cb.GetValue())
+                if onchange:
+                    onchange(event)
+            cb.Bind(wx.EVT_CHECKBOX, write)
+            return cb, 0, False
+        if k == 'SLIDER':
+            name = self.bind_name(node)
+            mn = int(self.attr(node, 'MIN', 0) or 0)
+            mx = int(self.attr(node, 'MAX', 100) or 100)
+            if mx <= mn:
+                mx = mn + 100
+            try:
+                cur = int(self.get_var(name, mn))
+            except (TypeError, ValueError):
+                cur = mn
+            sl = wx.Slider(parent, value=max(mn, min(cur, mx)), minValue=mn,
+                           maxValue=mx, style=wx.SL_HORIZONTAL | wx.SL_LABELS)
+            onchange = self.handler(node, 'ONCHANGE')
+
+            def write(event, sl=sl, name=name, onchange=onchange):
+                self.set_var(name, int(sl.GetValue()))
+                if onchange:
+                    onchange(event)
+            sl.Bind(wx.EVT_SLIDER, write)
+            return self.wrap(parent, node, sl, 0, False)
+        if k == 'DROPDOWN':
+            name = self.bind_name(node)
+            items_e = node.attrs.get('ITEMS') or node.attrs.get('CHOICES')
+            items = []
+            if items_e is not None:
+                v = self.eval(items_e)
+                if isinstance(v, QList):
+                    items = [self.disp(x) for x in v.items]
+            ctrl = wx.Choice(parent, choices=[str(x) for x in items])
+            cur = self.disp(self.get_var(name, ''))
+            if cur in [str(x) for x in items]:
+                ctrl.SetStringSelection(cur)
+            elif items:
+                ctrl.SetSelection(0)
+            onchange = self.handler(node, 'ONCHANGE')
+
+            def write(event, ctrl=ctrl, name=name, onchange=onchange):
+                sel = ctrl.GetStringSelection()
+                if sel:
+                    self.set_var(name, sel)
+                if onchange:
+                    onchange(event)
+            ctrl.Bind(wx.EVT_CHOICE, write)
+            return self.wrap(parent, node, ctrl, 0, False)
+        if k == 'LISTBOX':
+            name = self.bind_name(node)
+            items_e = node.attrs.get('ITEMS') or node.attrs.get('CHOICES')
+            items = []
+            if items_e is not None:
+                v = self.eval(items_e)
+                if isinstance(v, QList):
+                    items = [self.disp(x) for x in v.items]
+            ctrl = wx.ListBox(parent, choices=[str(x) for x in items])
+            onchange = self.handler(node, 'ONCHANGE')
+
+            def write(event, ctrl=ctrl, name=name, onchange=onchange):
+                sel = ctrl.GetStringSelection()
+                if sel:
+                    self.set_var(name, sel)
+                if onchange:
+                    onchange(event)
+            ctrl.Bind(wx.EVT_LISTBOX, write)
+            ctrl.SetMinSize(ctrl.FromDIP(wx.Size(180, 100)))
+            return self.wrap(parent, node, ctrl, 1, True)
+        if k == 'DATEBOX':
+            name = self.bind_name(node)
+            ctrl = wx.DatePickerCtrl(parent)
+            cur = str(self.get_var(name, '') or '')
+
+            def set_value(ctrl=ctrl, cur=cur):
+                try:
+                    parts = [int(x) for x in cur.split('-')]
+                    if len(parts) == 3:
+                        d = wx.DateTime()
+                        d.Set(parts[2], parts[1] - 1, parts[0])
+                        ctrl.SetValue(d)
+                except Exception:
+                    pass
+            set_value()
+            onchange = self.handler(node, 'ONCHANGE')
+
+            def write(event, ctrl=ctrl, name=name, onchange=onchange):
+                self.set_var(name, ctrl.GetValue().Format('%Y-%m-%d'))
+                if onchange:
+                    onchange(event)
+            ctrl.Bind(wx.EVT_DATE_CHANGED, write)
+            return self.wrap(parent, node, ctrl, 0, False)
+        if k == 'TIMEBOX':
+            name = self.bind_name(node)
+            cur = str(self.get_var(name, '') or '')
+            if hasattr(wx, 'TimePickerCtrl'):
+                ctrl = wx.TimePickerCtrl(parent)
+                try:
+                    hh, mm = (cur.split(':') + ['0', '0'])[:2]
+                    t = wx.DateTime()
+                    t.Set(int(mm), int(hh))
+                    ctrl.SetValue(t)
+                except Exception:
+                    pass
+                onchange = self.handler(node, 'ONCHANGE')
+
+                def write(event, ctrl=ctrl, name=name, onchange=onchange):
+                    self.set_var(name, ctrl.GetValue().Format('%H:%M'))
+                    if onchange:
+                        onchange(event)
+                ctrl.Bind(getattr(wx, 'EVT_TIME_CHANGED', wx.EVT_ANY), write)
+            else:
+                ctrl = wx.TextCtrl(parent, value=cur)
+
+                def write(event, ctrl=ctrl, name=name):
+                    self.set_var(name, ctrl.GetValue())
+                ctrl.Bind(wx.EVT_TEXT, write)
+            return self.wrap(parent, node, ctrl, 0, False)
+        if k == 'IMAGE':
+            name = self.bind_name(node)
+            ctrl = wx.StaticBitmap(parent)
+            builder = self
+
+            def refresh(ctrl=ctrl, name=name, builder=builder):
+                path = str(builder.get_var(name, '') or '')
+                if path and os.path.exists(path):
+                    img = wx.Image(path, wx.BITMAP_TYPE_ANY)
+                    if img.IsOk():
+                        ctrl.SetBitmap(wx.Bitmap(img))
+                        ctrl.GetContainingSizer().Layout()
+            self.refreshers.append(refresh)
+            refresh()
+            return ctrl, 0, False
+        if k == 'PROGRESSBAR':
+            name = self.bind_name(node)
+            g = wx.Gauge(parent, range=int(self.attr(node, 'MAX', 100) or 100))
+            builder = self
+
+            def refresh(g=g, name=name, builder=builder):
+                try:
+                    g.SetValue(int(builder.get_var(name, 0) or 0))
+                except (TypeError, ValueError):
+                    pass
+            self.refreshers.append(refresh)
+            refresh()
+            return self.wrap(parent, node, g, 0, False)
+        if k == 'TABLEVIEW':
+            return self.build_tableview(parent, node)
+        if k == 'LISTVIEW':
+            name = self.bind_name(node)
+            lb = wx.ListBox(parent)
+            builder = self
+
+            def refresh(lb=lb, name=name, builder=builder):
+                v = builder.get_var(name, None)
+                items = v.items if isinstance(v, QList) else []
+                lb.Set([builder.disp(x) for x in items])
+            self.refreshers.append(refresh)
+            refresh()
+            lb.SetMinSize(lb.FromDIP(wx.Size(220, 120)))
+            return self.wrap(parent, node, lb, 1, True)
+        if k == 'CHART':
+            name = self.bind_name(node)
+            panel = wx.ChartPanel(parent) if hasattr(wx, 'ChartPanel') \
+                else wx.Panel(parent)
+            builder = self
+            panel.Bind(wx.EVT_PAINT, _chart_painter(builder, name, panel))
+
+            def refresh(panel=panel):
+                panel.Refresh()
+            self.refreshers.append(refresh)
+            panel.SetMinSize(panel.FromDIP(wx.Size(280, 160)))
+            return panel, 1, True
+        if k == 'FILEPICKER':
+            name = self.bind_name(node)
+            fp = wx.FilePickerCtrl(parent)
+            fp.SetPath(str(self.get_var(name, '') or ''))
+
+            def write(event, fp=fp, name=name):
+                self.set_var(name, fp.GetPath())
+            fp.Bind(wx.EVT_FILEPICKER_CHANGED, write)
+            return self.wrap(parent, node, fp, 0, False)
+        if k == 'FOLDERPICKER':
+            name = self.bind_name(node)
+            fp = wx.DirPickerCtrl(parent)
+            fp.SetPath(str(self.get_var(name, '') or ''))
+
+            def write(event, fp=fp, name=name):
+                self.set_var(name, fp.GetPath())
+            fp.Bind(wx.EVT_DIRPICKER_CHANGED, write)
+            return self.wrap(parent, node, fp, 0, False)
+        if k == 'COLORPICKER':
+            name = self.bind_name(node)
+            cp = wx.ColourPickerCtrl(parent)
+            cur = str(self.get_var(name, '') or '')
+            try:
+                cp.SetColour(wx.Colour(cur))
+            except Exception:
+                pass
+
+            def write(event, cp=cp, name=name):
+                c = cp.GetColour()
+                self.set_var(name, '#%02X%02X%02X' % (c.Red(), c.Green(), c.Blue()))
+            cp.Bind(wx.EVT_COLOURPICKER_CHANGED, write)
+            return self.wrap(parent, node, cp, 0, False)
+        if k in ('ALERT', 'NOTIFICATION', 'TOOLTIP'):
+            return None
+        raise QBXError('SyntaxError', 'Unknown widget %r.' % k,
+                       node.line, node.col)
+
+    def build_textlike(self, parent, node, k):
+        name = self.bind_name(node)
+        style = 0
+        if k == 'PASSWORD':
+            style = wx.TE_PASSWORD
+        elif k == 'TEXTAREA':
+            style = wx.TE_MULTILINE
+        val = self.get_var(name, '')
+        if val is None:
+            val = ''
+        ctrl = wx.TextCtrl(parent, value=str(val), style=style)
+        ph = self.attr(node, 'PLACEHOLDER')
+        if ph is not None and hasattr(ctrl, 'SetHint'):
+            ctrl.SetHint(str(ph))
+        onchange = self.handler(node, 'ONCHANGE')
+        onsubmit = self.handler(node, 'ONSUBMIT')
+        builder = self
+
+        def write(event, ctrl=ctrl, name=name, onchange=onchange, builder=builder):
+            builder.set_var(name, ctrl.GetValue())
+            if onchange:
+                onchange(event)
+        ctrl.Bind(wx.EVT_TEXT, write)
+        if onsubmit:
+            ctrl.Bind(wx.EVT_TEXT_ENTER, onsubmit)
+        if k == 'TEXTAREA':
+            ctrl.SetMinSize(ctrl.FromDIP(wx.Size(-1, 80)))
+            return self.wrap(parent, node, ctrl, 1, True)
+        ctrl.SetMinSize(ctrl.FromDIP(wx.Size(140, 24)))
+        return self.wrap(parent, node, ctrl, 0, False)
+
+    def build_tableview(self, parent, node):
+        name = self.bind_name(node)
+        lc = wx.ListCtrl(parent, style=wx.LC_REPORT)
+        builder = self
+
+        def refresh(lc=lc, name=name, builder=builder):
+            v = builder.get_var(name, None)
+            rows = v.items if isinstance(v, QList) else []
+            cols = []
+            if rows and isinstance(rows[0], QDict):
+                cols = list(rows[0].data.keys())
+            elif rows and isinstance(rows[0], dict):
+                cols = list(rows[0].keys())
+            lc.ClearAll()
+            for ci, c in enumerate(cols):
+                lc.InsertColumn(ci, str(c))
+                lc.SetColumnWidth(ci, lc.FromDIP(130))
+            for r in rows:
+                data = r.data if isinstance(r, QDict) else r if isinstance(r, dict) else {}
+                idx = lc.InsertItem(lc.GetItemCount(),
+                                    builder.disp(data.get(cols[0]) if cols else ''))
+                for ci in range(1, len(cols)):
+                    lc.SetItem(idx, ci, builder.disp(data.get(cols[ci])))
+        self.refreshers.append(refresh)
+        refresh()
+        lc.SetMinSize(lc.FromDIP(wx.Size(360, 140)))
+        return self.wrap(parent, node, lc, 1, True)
+
+
+# -- chart painting -------------------------------------------------------------
+def _chart_painter(builder, name, panel):
+    def on_paint(event):
+        dc = wx.PaintDC(panel)
+        dc.SetBackground(wx.Brush(panel.GetBackgroundColour()))
+        dc.Clear()
+        spec = builder.get_var(name, None)
+        data = spec.data if isinstance(spec, QDict) else {}
+        ctype = str(data.get('type', 'bar'))
+        labels = data.get('labels')
+        values = data.get('values')
+        labels = labels.items if isinstance(labels, QList) else []
+        values = values.items if isinstance(values, QList) else []
+        nums = [float(v) if isinstance(v, (int, float)) and
+                not isinstance(v, bool) else 0.0 for v in values]
+        w, h = panel.GetClientSize()
+        title = data.get('title')
+        top = 8
+        if title:
+            dc.DrawText(str(title), 8, 4)
+            top = 26
+        if not nums or w < 60 or h < 40:
+            return
+        if ctype == 'pie':
+            total = sum(nums) or 1.0
+            cx, cy, r = w / 2.0, top + (h - top) / 2.0, min(w, h - top) / 2.0 - 8
+            ang = 0.0
+            for i, v in enumerate(nums):
+                ext = 360.0 * v / total
+                dc.SetBrush(wx.Brush(wx.Colour(PIE_COLORS[i % len(PIE_COLORS)])))
+                dc.DrawEllipticArc(cx - r, cy - r, 2 * r, 2 * r, ang, ang + ext)
+                ang += ext
+            return
+        left, right, bottom = 44, w - 12, h - 24
+        plot_w, plot_h = right - left, bottom - top
+        maxv = max(nums) or 1.0
+        minv = min(0.0, min(nums))
+        rng = (maxv - minv) or 1.0
+
+        def y(v):
+            return bottom - (v - minv) / rng * plot_h
+        dc.SetPen(wx.Pen(wx.Colour('#888888')))
+        dc.DrawLine(left, bottom, right, bottom)
+        dc.DrawLine(left, top, left, bottom)
+        if ctype == 'bar':
+            n = len(nums)
+            bw = plot_w / n
+            dc.SetBrush(wx.Brush(wx.Colour('#4472C4')))
+            for i, v in enumerate(nums):
+                x0 = left + i * bw + bw * 0.15
+                dc.DrawRectangle(int(x0), int(y(v)), max(2, int(bw * 0.7)),
+                                 int(bottom - y(v)))
+                if i < len(labels):
+                    dc.DrawText(str(labels[i]), int(x0), int(bottom) + 2)
+        else:
+            pts = []
+            n = len(nums)
+            for i, v in enumerate(nums):
+                px = left + (plot_w * i / max(1, n - 1) if n > 1 else plot_w / 2)
+                pts.append((int(px), int(y(v))))
+            dc.SetPen(wx.Pen(wx.Colour('#ED7D31'), 2))
+            dc.DrawLines(pts)
+            dc.SetBrush(wx.Brush(wx.Colour('#ED7D31')))
+            for px, py in pts:
+                dc.DrawCircle(px, py, 3)
+            for i, (px, py) in enumerate(pts):
+                if i < len(labels):
+                    dc.DrawText(str(labels[i]), px - 8, int(bottom) + 2)
+    return on_paint
+
+
+_DUMMY = None
+
+
+class _DummyNode:
+    line = None
+    col = None
+    kind = 'Dummy'
+
+
+
+_DUMMY = _DummyNode()

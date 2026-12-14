@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qbx"
+version = "1.0.0"
+description = "QBX — a QBasic-style language with a DPI-aware wxPython GUI runtime, SQLite, and a standard library"
+requires-python = ">=3.9"
+dependencies = ["wxPython >= 4.1"]
+
+[project.scripts]
+qbx = "qbx.__main__:main"
+
+[tool.setuptools]
+packages = ["qbx"]

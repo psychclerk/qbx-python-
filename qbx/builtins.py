@@ -1,0 +1,622 @@
+"""QBX standard library: MATH STRING DATE FILE JSON HTTP SYSTEM CHART, bare
+builtins and the DB (SQLite) namespace."""
+import datetime as _dt
+import json as _json
+import math as _math
+import os as _os
+import random as _random
+import shutil as _shutil
+import sqlite3 as _sqlite3
+import sys as _sys
+import urllib.request as _urllib
+import urllib.error as _urlerr
+import platform as _platform
+
+from .runtime import (QBXError, QList, QDict, Builtin, Namespace, to_display,
+                      truthy)
+
+
+def _arg(args, i, node):
+    if i >= len(args):
+        raise QBXError('ArgError', 'Missing argument %d.' % (i + 1),
+                       node.line if node else None, node.col if node else None)
+    return args[i]
+
+
+def _num(args, i, node, fn_name):
+    v = _arg(args, i, node)
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        raise QBXError('TypeError', '%s expects a number.' % fn_name,
+                       node.line if node else None, node.col if node else None)
+    return v
+
+
+def _int(args, i, node, fn_name):
+    return int(_num(args, i, node, fn_name))
+
+
+def _str(args, i, node, fn_name):
+    v = _arg(args, i, node)
+    if not isinstance(v, str):
+        raise QBXError('TypeError', '%s expects a STRING.' % fn_name,
+                       node.line if node else None, node.col if node else None)
+    return v
+
+
+def _err(category, msg, node):
+    raise QBXError(category, msg, node.line if node else None,
+                   node.col if node else None)
+
+
+# ---- MATH ------------------------------------------------------------------
+def math_abs(ip, node, a):
+    return abs(_num(a, 0, node, 'MATH.ABS'))
+
+
+def math_round(ip, node, a):
+    v = _num(a, 0, node, 'MATH.ROUND')
+    digits = _int(a, 1, node, 'MATH.ROUND') if len(a) > 1 else 0
+    r = round(v, digits)
+    return int(r) if digits <= 0 else r
+
+
+def math_floor(ip, node, a):
+    return int(_math.floor(_num(a, 0, node, 'MATH.FLOOR')))
+
+
+def math_ceil(ip, node, a):
+    return int(_math.ceil(_num(a, 0, node, 'MATH.CEIL')))
+
+
+def math_sqrt(ip, node, a):
+    v = _num(a, 0, node, 'MATH.SQRT')
+    if v < 0:
+        _err('RuntimeError', 'SQRT of a negative number.', node)
+    return _math.sqrt(v)
+
+
+def math_power(ip, node, a):
+    return _num(a, 0, node, 'MATH.POWER') ** _num(a, 1, node, 'MATH.POWER')
+
+
+def math_min(ip, node, a):
+    return min(a) if a else _err('ArgError', 'MATH.MIN needs arguments.', node)
+
+
+def math_max(ip, node, a):
+    return max(a) if a else _err('ArgError', 'MATH.MAX needs arguments.', node)
+
+
+def math_mod(ip, node, a):
+    b = _num(a, 1, node, 'MATH.MOD')
+    if b == 0:
+        _err('RuntimeError', 'Modulo by zero.', node)
+    return _num(a, 0, node, 'MATH.MOD') % b
+
+
+def math_rand(ip, node, a):
+    return _random.random()
+
+
+def math_randint(ip, node, a):
+    return _random.randint(_int(a, 0, node, 'MATH.RANDINT'),
+                           _int(a, 1, node, 'MATH.RANDINT'))
+
+
+# ---- STRING ----------------------------------------------------------------
+def str_len(ip, node, a):
+    v = a[0] if a else ''
+    return len(v.items) if isinstance(v, QList) else len(v.data) if isinstance(v, QDict) else len(to_display(v))
+
+
+def str_left(ip, node, a):
+    return _str(a, 0, node, 'LEFT')[:_int(a, 1, node, 'LEFT')]
+
+
+def str_right(ip, node, a):
+    n = _int(a, 1, node, 'RIGHT')
+    s = _str(a, 0, node, 'RIGHT')
+    return s[-n:] if n > 0 else ''
+
+
+def str_mid(ip, node, a):
+    s = _str(a, 0, node, 'MID')
+    start = _int(a, 1, node, 'MID')
+    if start < 1:
+        _err('RuntimeError', 'MID start must be >= 1.', node)
+    if len(a) > 2:
+        return s[start - 1:start - 1 + _int(a, 2, node, 'MID')]
+    return s[start - 1:]
+
+
+def str_trim(ip, node, a):
+    return _str(a, 0, node, 'TRIM').strip()
+
+
+def str_upper(ip, node, a):
+    return _str(a, 0, node, 'UPPER').upper()
+
+
+def str_lower(ip, node, a):
+    return _str(a, 0, node, 'LOWER').lower()
+
+
+def str_replace(ip, node, a):
+    return _str(a, 0, node, 'REPLACE').replace(_str(a, 1, node, 'REPLACE'),
+                                               _str(a, 2, node, 'REPLACE'))
+
+
+def str_split(ip, node, a):
+    return QList(_str(a, 0, node, 'SPLIT').split(_str(a, 1, node, 'SPLIT')))
+
+
+def str_join(ip, node, a):
+    lst = _arg(a, 0, node)
+    delim = _str(a, 1, node, 'JOIN') if len(a) > 1 else ''
+    items = lst.items if isinstance(lst, QList) else list(lst)
+    return delim.join(to_display(x) for x in items)
+
+
+def str_instr(ip, node, a):
+    return _str(a, 0, node, 'INSTR').find(_str(a, 1, node, 'INSTR')) + 1
+
+
+def str_toint(ip, node, a):
+    v = _str(a, 0, node, 'TOINT').strip()
+    try:
+        return int(float(v)) if ('.' in v or 'e' in v.lower()) else int(v)
+    except ValueError:
+        _err('TypeError', "Cannot convert %r to INT." % v, node)
+
+
+def str_tofloat(ip, node, a):
+    try:
+        return float(_str(a, 0, node, 'TOFLOAT').strip())
+    except ValueError:
+        _err('TypeError', 'Cannot convert to FLOAT.', node)
+
+
+def str_tostring(ip, node, a):
+    return to_display(_arg(a, 0, node))
+
+
+def str_contains(ip, node, a):
+    return _str(a, 1, node, 'CONTAINS') in _str(a, 0, node, 'CONTAINS')
+
+
+def str_startswith(ip, node, a):
+    return _str(a, 0, node, 'STARTSWITH').startswith(_str(a, 1, node, 'STARTSWITH'))
+
+
+def str_endswith(ip, node, a):
+    return _str(a, 0, node, 'ENDSWITH').endswith(_str(a, 1, node, 'ENDSWITH'))
+
+
+# ---- DATE ------------------------------------------------------------------
+def date_now(ip, node, a):
+    return _dt.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+
+
+def date_today(ip, node, a):
+    return _dt.date.today().strftime('%Y-%m-%d')
+
+
+def date_time(ip, node, a):
+    return _dt.datetime.now().strftime('%H:%M:%S')
+
+
+def date_year(ip, node, a):
+    return _dt.datetime.now().year
+
+
+def date_month(ip, node, a):
+    return _dt.datetime.now().month
+
+
+def date_day(ip, node, a):
+    return _dt.datetime.now().day
+
+
+def date_format(ip, node, a):
+    fmt = _str(a, 0, node, 'DATE.FORMAT') if a else '%Y-%m-%d %H:%M:%S'
+    return _dt.datetime.now().strftime(fmt)
+
+
+def date_adddays(ip, node, a):
+    d = _str(a, 0, node, 'DATE.ADDDAYS')
+    n = _int(a, 1, node, 'DATE.ADDDAYS')
+    base = _dt.datetime.strptime(d, '%Y-%m-%d')
+    return (base + _dt.timedelta(days=n)).strftime('%Y-%m-%d')
+
+
+# ---- FILE ------------------------------------------------------------------
+def file_read(ip, node, a):
+    path = _str(a, 0, node, 'FILE.READ')
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            return f.read()
+    except OSError as e:
+        _err('RuntimeError', 'Cannot read %r: %s' % (path, e.strerror), node)
+
+
+def file_write(ip, node, a):
+    path = _str(a, 0, node, 'FILE.WRITE')
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(to_display(_arg(a, 1, node)))
+    return None
+
+
+def file_append(ip, node, a):
+    path = _str(a, 0, node, 'FILE.APPEND')
+    with open(path, 'a', encoding='utf-8') as f:
+        f.write(to_display(_arg(a, 1, node)))
+    return None
+
+
+def file_exists(ip, node, a):
+    return _os.path.exists(_str(a, 0, node, 'FILE.EXISTS'))
+
+
+def file_delete(ip, node, a):
+    path = _str(a, 0, node, 'FILE.DELETE')
+    try:
+        _os.remove(path)
+    except FileNotFoundError:
+        pass
+    except OSError as e:
+        _err('RuntimeError', 'Cannot delete %r: %s' % (path, e.strerror), node)
+    return None
+
+
+def file_listdir(ip, node, a):
+    path = _str(a, 0, node, 'FILE.LISTDIR') if a else '.'
+    try:
+        return QList(sorted(_os.listdir(path)))
+    except OSError as e:
+        _err('RuntimeError', 'Cannot list %r: %s' % (path, e.strerror), node)
+
+
+def file_copy(ip, node, a):
+    _shutil.copyfile(_str(a, 0, node, 'FILE.COPY'), _str(a, 1, node, 'FILE.COPY'))
+    return None
+
+
+def file_move(ip, node, a):
+    _shutil.move(_str(a, 0, node, 'FILE.MOVE'), _str(a, 1, node, 'FILE.MOVE'))
+    return None
+
+
+def file_mkdir(ip, node, a):
+    _os.makedirs(_str(a, 0, node, 'FILE.MKDIR'), exist_ok=True)
+    return None
+
+
+# ---- JSON ------------------------------------------------------------------
+def _to_plain(v):
+    if isinstance(v, QList):
+        return [_to_plain(x) for x in v.items]
+    if isinstance(v, QDict):
+        return {k: _to_plain(x) for k, x in v.data.items()}
+    return v
+
+
+def _from_plain(v):
+    if isinstance(v, list):
+        return QList([_from_plain(x) for x in v])
+    if isinstance(v, dict):
+        return QDict({k: _from_plain(x) for k, x in v.items()})
+    return v
+
+
+def json_parse(ip, node, a):
+    try:
+        return _from_plain(_json.loads(_str(a, 0, node, 'JSON.PARSE')))
+    except _json.JSONDecodeError as e:
+        _err('JSONError', 'Invalid JSON: %s' % e, node)
+
+
+def json_stringify(ip, node, a):
+    return _json.dumps(_to_plain(_arg(a, 0, node)))
+
+
+# ---- HTTP ------------------------------------------------------------------
+def _http(url, method='GET', data=None, headers=None):
+    req = _urllib.Request(url, data=data, method=method,
+                          headers=headers or {})
+    try:
+        with _urllib.urlopen(req, timeout=30) as resp:
+            return resp.read().decode('utf-8', 'replace')
+    except _urlerr.HTTPError as e:
+        _err('RuntimeError', 'HTTP %s %s failed: %s' % (method, url, e.code), None)
+    except _urlerr.URLError as e:
+        _err('RuntimeError', 'HTTP %s %s failed: %s' % (method, url, e.reason), None)
+
+
+def http_get(ip, node, a):
+    return _http(_str(a, 0, node, 'HTTP.GET'))
+
+
+def http_post(ip, node, a):
+    body = to_display(_arg(a, 1, node)).encode('utf-8') if len(a) > 1 else None
+    return _http(_str(a, 0, node, 'HTTP.POST'), 'POST', body,
+                 {'Content-Type': 'application/x-www-form-urlencoded'})
+
+
+def http_postjson(ip, node, a):
+    body = _json.dumps(_to_plain(_arg(a, 1, node))).encode('utf-8')
+    return _http(_str(a, 0, node, 'HTTP.POSTJSON'), 'POST', body,
+                 {'Content-Type': 'application/json'})
+
+
+def http_getjson(ip, node, a):
+    text = _http(_str(a, 0, node, 'HTTP.GETJSON'))
+    try:
+        return _from_plain(_json.loads(text))
+    except _json.JSONDecodeError:
+        _err('JSONError', 'Response is not valid JSON.', node)
+
+
+def http_put(ip, node, a):
+    body = to_display(_arg(a, 1, node)).encode('utf-8') if len(a) > 1 else None
+    return _http(_str(a, 0, node, 'HTTP.PUT'), 'PUT', body)
+
+
+def http_delete(ip, node, a):
+    return _http(_str(a, 0, node, 'HTTP.DELETE'), 'DELETE')
+
+
+# ---- SYSTEM ----------------------------------------------------------------
+def sys_appdir(ip, node, a):
+    return _os.path.dirname(_os.path.abspath(ip.filename)) if ip.filename else _os.getcwd()
+
+
+def sys_cwd(ip, node, a):
+    return _os.getcwd()
+
+
+def sys_env(ip, node, a):
+    return _os.environ.get(_str(a, 0, node, 'SYSTEM.ENV'), '')
+
+
+def sys_os(ip, node, a):
+    return _platform.system()
+
+
+def sys_args(ip, node, a):
+    return QList(list(getattr(ip, 'script_args', [])))
+
+
+def sys_exit(ip, node, a):
+    raise SystemExit(_int(a, 0, node, 'SYSTEM.EXIT') if a else 0)
+
+
+def sys_log(ip, node, a):
+    _sys.stderr.write(' '.join(to_display(x) for x in a) + '\n')
+    return None
+
+
+# ---- CHART -----------------------------------------------------------------
+def _chart(ctype, ip, node, a):
+    labels = _arg(a, 0, node)
+    values = _arg(a, 1, node)
+    title = to_display(a[2]) if len(a) > 2 else ''
+    labs = [to_display(x) for x in labels.items] if isinstance(labels, QList) else []
+    vals = list(values.items) if isinstance(values, QList) else []
+    d = QDict()
+    d.data['type'] = ctype
+    d.data['labels'] = QList(labs)
+    d.data['values'] = QList(vals)
+    d.data['title'] = title
+    return d
+
+
+# ---- DB (SQLite) -------------------------------------------------------------
+class DBState:
+    def __init__(self):
+        self.conns = {}
+        self.current = None
+
+    def conn(self, path, node):
+        p = path or self.current
+        if not p:
+            _err('DBError', 'No database open. Call DB.OPEN(path) first.', node)
+        if p not in self.conns:
+            try:
+                c = _sqlite3.connect(p)
+                c.row_factory = _sqlite3.Row
+            except _sqlite3.Error as e:
+                _err('DBError', 'Cannot open %r: %s' % (p, e), node)
+            self.conns[p] = c
+        return self.conns[p]
+
+    def close(self, path, node):
+        p = path or self.current
+        if p and p in self.conns:
+            self.conns[p].close()
+            del self.conns[p]
+            if self.current == p:
+                self.current = None
+
+
+def db_open(ip, node, a):
+    path = _str(a, 0, node, 'DB.OPEN')
+    if path not in ip.db.conns:
+        try:
+            c = _sqlite3.connect(path)
+            c.row_factory = _sqlite3.Row
+        except _sqlite3.Error as e:
+            _err('DBError', 'Cannot open %r: %s' % (path, e), node)
+        ip.db.conns[path] = c
+    ip.db.current = path
+    return None
+
+
+def db_close(ip, node, a):
+    ip.db.close(_str(a, 0, node, 'DB.CLOSE') if a else None, node)
+    return None
+
+
+def db_execute(ip, node, a):
+    sql = _str(a, 0, node, 'DB.EXECUTE')
+    params = _to_plain(a[1]) if len(a) > 1 and isinstance(a[1], QList) else \
+        (a[1] if len(a) > 1 else None)
+    path = to_display(a[2]) if len(a) > 2 else None
+    conn = ip.db.conn(path, node)
+    try:
+        cur = conn.execute(sql, params or ())
+        conn.commit()
+        return cur.rowcount
+    except _sqlite3.Error as e:
+        _err('DBError', str(e), node)
+
+
+def db_query(ip, node, a):
+    sql = _str(a, 0, node, 'DB.QUERY')
+    params = _to_plain(a[1]) if len(a) > 1 and isinstance(a[1], QList) else \
+        (a[1] if len(a) > 1 else None)
+    path = to_display(a[2]) if len(a) > 2 else None
+    conn = ip.db.conn(path, node)
+    try:
+        cur = conn.execute(sql, params or ())
+        rows = QList()
+        for row in cur.fetchall():
+            d = QDict()
+            for k in row.keys():
+                d.data[k] = row[k]
+            rows.items.append(d)
+        return rows
+    except _sqlite3.Error as e:
+        _err('DBError', str(e), node)
+
+
+def db_begin(ip, node, a):
+    ip.db.conn(None, node).execute('BEGIN')
+    return None
+
+
+def db_commit(ip, node, a):
+    c = ip.db.conn(None, node)
+    c.commit()
+    return None
+
+
+def db_rollback(ip, node, a):
+    c = ip.db.conn(None, node)
+    c.rollback()
+    return None
+
+
+def db_backup(ip, node, a):
+    src = _str(a, 0, node, 'DB.BACKUP')
+    dst = _str(a, 1, node, 'DB.BACKUP')
+    try:
+        s = _sqlite3.connect(src)
+        d = _sqlite3.connect(dst)
+        with d:
+            s.backup(d)
+        d.close()
+        s.close()
+    except _sqlite3.Error as e:
+        _err('DBError', 'Backup failed: %s' % e, node)
+    return None
+
+
+def db_restore(ip, node, a):
+    db_backup(ip, node, [a[1], a[0]])
+
+
+# ---- install ------------------------------------------------------------------
+def install_builtins(interp):
+    env = interp.env
+    env.declare('MATH', Namespace('MATH', {
+        'ABS': math_abs, 'ROUND': math_round, 'FLOOR': math_floor,
+        'CEIL': math_ceil, 'SQRT': math_sqrt, 'POWER': math_power,
+        'MIN': math_min, 'MAX': math_max, 'MOD': math_mod,
+        'RAND': math_rand, 'RANDINT': math_randint,
+    }))
+    env.declare('STRING', Namespace('STRING', {
+        'LEN': str_len, 'LEFT': str_left, 'RIGHT': str_right, 'MID': str_mid,
+        'TRIM': str_trim, 'UPPER': str_upper, 'LOWER': str_lower,
+        'REPLACE': str_replace, 'SPLIT': str_split, 'JOIN': str_join,
+        'INSTR': str_instr, 'TOINT': str_toint, 'TOFLOAT': str_tofloat,
+        'TOSTRING': str_tostring, 'CONTAINS': str_contains,
+        'STARTSWITH': str_startswith, 'ENDSWITH': str_endswith,
+    }))
+    env.declare('DATE', Namespace('DATE', {
+        'NOW': date_now, 'TODAY': date_today, 'TIME': date_time,
+        'YEAR': date_year, 'MONTH': date_month, 'DAY': date_day,
+        'FORMAT': date_format, 'ADDDAYS': date_adddays,
+    }))
+    env.declare('FILE', Namespace('FILE', {
+        'READ': file_read, 'WRITE': file_write, 'APPEND': file_append,
+        'EXISTS': file_exists, 'DELETE': file_delete, 'LISTDIR': file_listdir,
+        'COPY': file_copy, 'MOVE': file_move, 'MKDIR': file_mkdir,
+    }))
+    env.declare('JSON', Namespace('JSON', {
+        'PARSE': json_parse, 'STRINGIFY': json_stringify,
+    }))
+    env.declare('HTTP', Namespace('HTTP', {
+        'GET': http_get, 'POST': http_post, 'POSTJSON': http_postjson,
+        'GETJSON': http_getjson, 'PUT': http_put, 'DELETE': http_delete,
+    }))
+    env.declare('SYSTEM', Namespace('SYSTEM', {
+        'APPDIR': sys_appdir, 'CWD': sys_cwd, 'ENV': sys_env, 'OS': sys_os,
+        'ARGS': sys_args, 'EXIT': sys_exit, 'LOG': sys_log,
+    }))
+    env.declare('CHART', Namespace('CHART', {
+        'BAR': lambda ip, node, a: _chart('bar', ip, node, a),
+        'LINE': lambda ip, node, a: _chart('line', ip, node, a),
+        'PIE': lambda ip, node, a: _chart('pie', ip, node, a),
+    }))
+    interp.db = DBState()
+    env.declare('DB', Namespace('DB', {
+        'OPEN': db_open, 'CLOSE': db_close, 'EXECUTE': db_execute,
+        'QUERY': db_query, 'BEGIN': db_begin, 'COMMIT': db_commit,
+        'ROLLBACK': db_rollback, 'BACKUP': db_backup, 'RESTORE': db_restore,
+    }))
+
+    def gui_alert(ip, node, a):
+        msg = ' '.join(to_display(x) for x in a)
+        if ip.gui_api:
+            ip.gui_api.alert(msg)
+        else:
+            ip.out.write('[ALERT] %s\n' % msg)
+        return None
+
+    def gui_notify(ip, node, a):
+        msg = ' '.join(to_display(x) for x in a)
+        if ip.gui_api:
+            ip.gui_api.notify(msg)
+        else:
+            ip.out.write('[NOTIFY] %s\n' % msg)
+        return None
+
+    def gui_close(ip, node, a):
+        if ip.gui_api:
+            ip.gui_api.close()
+        return None
+
+    def gui_quit(ip, node, a):
+        if ip.gui_api:
+            ip.gui_api.quit()
+        raise SystemExit(0)
+
+    env.declare('GUI', Namespace('GUI', {
+        'ALERT': gui_alert, 'NOTIFY': gui_notify, 'CLOSE': gui_close,
+        'QUIT': gui_quit,
+    }))
+
+    bare = {
+        'LEN': str_len, 'ABS': math_abs, 'ROUND': math_round,
+        'FLOOR': math_floor, 'CEIL': math_ceil, 'SQRT': math_sqrt,
+        'MIN': math_min, 'MAX': math_max, 'RAND': math_rand,
+        'RANDINT': math_randint, 'UPPER': str_upper, 'LOWER': str_lower,
+        'TRIM': str_trim, 'TOINT': str_toint, 'TOFLOAT': str_tofloat,
+        'TOSTRING': str_tostring, 'INT_PARSE': str_toint,
+        'LEFT': str_left, 'RIGHT': str_right, 'MID': str_mid,
+        'REPLACE': str_replace, 'SPLIT': str_split, 'JOIN': str_join,
+        'INSTR': str_instr, 'CONTAINS': str_contains,
+        'STARTSWITH': str_startswith, 'ENDSWITH': str_endswith,
+    }
+    for name, fn in bare.items():
+        env.declare(name, Builtin(name, fn))

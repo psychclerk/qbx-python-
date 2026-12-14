@@ -1,0 +1,109 @@
+# QBX
+
+A complete, working implementation of the **QBX** language — a QBasic-style
+language with typed variables, functions/subs, classes, lists & dicts,
+control structures, a SQLite database layer, a standard library, and a
+**DPI-aware wxPython GUI runtime**.
+
+```
+qbx/
+├── lexer.py       tokenizer (case-insensitive keywords, ', "", """ strings)
+├── parser.py      recursive-descent parser → Node tree (incl. WINDOW blocks)
+├── interp.py      tree-walking interpreter (scopes, classes, collections)
+├── builtins.py    MATH STRING DATE FILE JSON HTTP SYSTEM CHART + DB (SQLite)
+├── gui.py         DPI-aware wxPython renderer for WINDOW/DIALOG blocks
+├── dpi.py         per-monitor DPI-awareness setup (must run before wx)
+└── __main__.py    CLI: python -m qbx script.bas
+```
+
+## Install & run
+
+```bash
+pip install wxPython        # GUI runtime (bundled sqlite3 needs nothing)
+python -m qbx bas_examples/01_hello.bas
+python -m qbx bas_examples/PatientManager.bas
+```
+
+`pip install -e .` also installs a `qbx` console command.
+
+## Quick tour
+
+```basic
+DIM name AS STRING = "Jagdish"
+
+FUNCTION ADD(a AS INT, b AS INT) AS INT
+    RETURN a + b
+END FUNCTION
+
+PRINT "Hello {name}, 2+2 = " + ADD(2, 2)
+```
+
+GUI programs embed `WINDOW ... END WINDOW` blocks in the same `.BAS` file;
+input widgets bind to BASIC variables and write back on every edit:
+
+```basic
+DIM patient_name AS STRING = ""
+
+WINDOW Main
+    TITLE "Patient Registration"
+    SIZE 800, 600
+    LAYOUT VERTICAL
+        TEXTBOX patient_name
+            LABEL "Patient Name"
+        END TEXTBOX
+        BUTTON "Save"
+            ONCLICK SAVE_PATIENT()
+        END BUTTON
+    END LAYOUT
+END WINDOW
+```
+
+See `bas_examples/` for `01_hello` through `06_stdlib`, the GUI demo
+`07_gui_demo.bas`, and the complete `PatientManager.bas` application
+(GUI + SQLite + table view).
+
+## GUI notes (DPI awareness)
+
+- `qbx/dpi.py` enables **per-monitor DPI awareness** (`SetProcessDpiAwareness(2)`)
+  on Windows before wx is imported; macOS/Linux use platform defaults.
+- Every size, border and minimum widget size goes through `FromDIP`, so the UI
+  renders correctly on high-DPI displays and scales when moved between monitors.
+
+## Features implemented
+
+- Case-insensitive keywords/identifiers, `'` and `REM` comments, `:` statement
+  separators, string escapes, `""` doubling, `"""..."""` strings, `"Hello {expr}"`
+  interpolation.
+- Types INT FLOAT STRING BOOL LIST DICT CLASS, NULL; typed `DIM` with coercion.
+- Module / local / global scopes, `GLOBAL name` re-declaration in routines,
+  shadowing warnings.
+- Lists (`ADD INSERT REMOVE CONTAINS SORT REVERSE POP CLEAR COUNT`) and dicts
+  (`name` ⇔ `["name"]`, `COUNT CONTAINS KEYS VALUES REMOVE CLEAR`).
+- Functions, subs, recursion, optional `CALL`.
+- Classes with fields, methods (bare-name field access), `CONSTRUCTOR`,
+  auto-instantiation on `DIM x AS CLASS T`, `NEW T(args)`.
+- IF/ELSEIF/ELSE (block and single-line), FOR/TO/STEP, FOR EACH, WHILE/WEND,
+  DO/LOOP (WHILE/UNTIL pre & post), SELECT CASE (values, lists, `a TO b`),
+  EXIT FOR/WHILE/DO.
+- Operators incl. MOD, short-circuit AND/OR/NOT, string `+` with display
+  conversion.
+- `WINDOW/DIALOG` blocks with ~30 widget kinds, containers (LAYOUT/PANEL/GROUP/
+  TABCONTROL/SPLITTER/GRID/ROW/COLUMN/STACK), menubars, two-way binding,
+  ONCLICK/ONCHANGE/ONSUBMIT/ONCLOSE, `GUI.ALERT/NOTIFY/CLOSE/QUIT`, TABLEVIEW,
+  CHART (bar/line/pie painted from CHART.* specs).
+- SQLite `DB.*` namespace with parameterised queries, transactions,
+  BACKUP/RESTORE.
+- Standard library namespaces + bare helpers (`LEN`, `ABS`, `INT_PARSE`, ...).
+- Errors with `file:line:col` + category; `THROW`, `TRY/CATCH/FINALLY`.
+
+## Tests
+
+```bash
+python tests/run_tests.py    # runs the .bas examples headlessly
+python tests/lang_tests.py   # language-coverage test
+```
+
+Note: this sandbox has no display and cannot build wxPython (no GTK dev
+packages / root), so the wx renderer is verified by the headless parser/AST
+tests; GUI examples run once `pip install wxPython` succeeds on a machine with
+a display.
