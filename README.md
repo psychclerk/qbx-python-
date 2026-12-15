@@ -131,6 +131,21 @@ menu and event in one window.
 - `FLEX n` attribute on widgets/containers controls sizer proportions.
 - Errors with `file:line:col` + category; `THROW`, `TRY/CATCH/FINALLY`.
 
+## Console stays open on Windows
+
+Closing a QBX GUI program ends the Python process; whether the console
+window closes with it depends on how the console was started (double-clicked
+batch file, a shortcut using `cmd /c`, or a terminal "close on exit" setting).
+To keep the console live, run programs through the provided launcher:
+
+```bat
+qbx.bat bas_examples\demogui.bas
+```
+
+It falls into an interactive shell (`cmd /k`) after the program exits —
+run something else, or type `exit` to close the console. Alternatively start
+the program with `cmd /k python -m qbx ...` or from an already-open prompt.
+
 ## Tests
 
 ```bash
