@@ -62,6 +62,12 @@ END WINDOW
 
 - `SYSTEM.RUN(source)` — compile and run QBX code from a string in a child interpreter (errors flow into `TRY/CATCH`; GUI child windows are added to the running app); `SYSTEM.CAPTURE("ON"/"OFF")` — capture PRINT output into a string
 
+- `COLOR fg[, bg]` — color subsequent PRINT output on the console. `fg`/`bg` are
+  names (`BLACK RED GREEN YELLOW BLUE MAGENTA CYAN WHITE`, optional `BRIGHT_`
+  prefix, e.g. `COLOR "BRIGHT_RED", "BLUE"`) or 0-15 indexes (0-7 normal,
+  8-15 bright, ANSI order). Bare `COLOR` resets. ANSI escape sequences are
+  enabled automatically on Windows 10+ terminals.
+
 See `bas_examples/` for `01_hello` through `06_stdlib`, the GUI demo
 `07_gui_demo.bas`, the complete `PatientManager.bas` application
 (GUI + SQLite + table view), and `demogui.bas` — every widget, container,

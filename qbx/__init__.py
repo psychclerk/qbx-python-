@@ -4,6 +4,22 @@ from .runtime import QBXError
 __version__ = '1.0.0'
 
 
+def _enable_ansi():
+    """Enable ANSI escape sequences on Windows consoles (no-op elsewhere)."""
+    import sys
+    if sys.platform != 'win32':
+        return
+    try:
+        import ctypes
+        k32 = ctypes.windll.kernel32
+        h = k32.GetStdHandle(-11)
+        mode = ctypes.c_uint32()
+        if k32.GetConsoleMode(h, ctypes.byref(mode)):
+            k32.SetConsoleMode(h, mode.value | 0x0004)
+    except Exception:
+        pass
+
+
 def compile_source(source, filename='<source>'):
     from .lexer import tokenize
     from .parser import Parser
@@ -29,6 +45,8 @@ def run_file(path, headless=False, args=None, out=None):
     from .interp import Interpreter
     interp = Interpreter(path, headless=headless, out=out)
     interp.script_args = list(args if args is not None else sys.argv[2:])
+    if out is None and sys.stdout.isatty():
+        _enable_ansi()
     try:
         interp.run(program)
     except QBXError as e:

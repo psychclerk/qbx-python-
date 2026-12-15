@@ -1328,6 +1328,68 @@ OK_I("LEN of int display", LEN(TOSTRING(12345)), 5)
 OK_S("dict display has colon", INSTR(STRING.TOSTRING({"a": 1}), ":"), 3)
 OK_S("list display brackets", LEFT(STRING.TOSTRING([9]), 1), "[")
 
+' ====================================================================== COLOR
+BEGIN_GROUP("color")
+
+IMPORT builtins AS pbi
+DIM esc AS STRING = pbi.chr(27)
+DIM rst AS STRING = esc + "[0m"
+
+COLOR "RED"
+SYSTEM.CAPTURE("ON")
+PRINT "red"
+DIM cap_red AS STRING = SYSTEM.CAPTURE("OFF")
+OK("COLOR RED emits ANSI red", INSTR(cap_red, esc + "[31m") > 0)
+OK("colored line ends with reset", INSTR(cap_red, "red" + rst) > 0)
+
+COLOR "GREEN", "WHITE"
+SYSTEM.CAPTURE("ON")
+PRINT "gw"
+DIM cap_gw AS STRING = SYSTEM.CAPTURE("OFF")
+OK("COLOR fg,bg emits both codes", INSTR(cap_gw, esc + "[32;47m") > 0)
+
+COLOR 9
+SYSTEM.CAPTURE("ON")
+PRINT "bright"
+DIM cap_bright AS STRING = SYSTEM.CAPTURE("OFF")
+OK("COLOR int 8-15 is bright", INSTR(cap_bright, esc + "[91m") > 0)
+
+COLOR "BRIGHT_CYAN"
+SYSTEM.CAPTURE("ON")
+PRINT "bc"
+DIM cap_bc AS STRING = SYSTEM.CAPTURE("OFF")
+OK("COLOR BRIGHT_ prefix", INSTR(cap_bc, esc + "[96m") > 0)
+
+COLOR
+SYSTEM.CAPTURE("ON")
+PRINT "plain"
+DIM cap_plain AS STRING = SYSTEM.CAPTURE("OFF")
+OK("COLOR with no args resets", INSTR(cap_plain, esc) == 0)
+
+COLOR 4
+SYSTEM.CAPTURE("ON")
+PRINT "blue"
+DIM cap_blue AS STRING = SYSTEM.CAPTURE("OFF")
+OK("COLOR int 0-7 maps to ANSI order", INSTR(cap_blue, esc + "[34m") > 0)
+
+COLOR
+DIM col_err AS STRING = ""
+TRY
+    COLOR "PINK"
+CATCH ce
+    col_err = ce
+END TRY
+OK("unknown color name caught", INSTR(col_err, "Unknown color") > 0)
+
+COLOR
+DIM col_err2 AS STRING = ""
+TRY
+    COLOR 20
+CATCH ce2
+    col_err2 = ce2
+END TRY
+OK("COLOR out of range caught", INSTR(col_err2, "0-15") > 0)
+
 ' ===================================================================== summary
 PRINT ""
 PRINT "================================="

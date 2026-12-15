@@ -173,6 +173,14 @@ class Parser:
                 while self.accept(','):
                     exprs.append(self.parse_expr())
             return Node('Print', tok.line, tok.col, exprs=exprs)
+        if u == 'COLOR':
+            tok = self.advance()
+            fg = bg = None
+            if self.peek().kind not in ('NEWLINE', 'COLON', 'EOF'):
+                fg = self.parse_expr()
+                if self.accept(','):
+                    bg = self.parse_expr()
+            return Node('Color', tok.line, tok.col, fg=fg, bg=bg)
         if u == 'IMPORT':
             tok = self.advance()
             parts = [self.expect(kind='NAME').value]

@@ -6,6 +6,29 @@ from .runtime import (QBXError, QList, QDict, QFunction, QInstance, QClass,
                       type_name, to_display, truthy, values_equal)
 from .builtins import install_builtins
 
+COLOR_NAMES = {'BLACK': 0, 'RED': 1, 'GREEN': 2, 'YELLOW': 3, 'BLUE': 4,
+               'MAGENTA': 5, 'CYAN': 6, 'WHITE': 7}
+
+
+def color_code(v, base, node=None):
+    """Map a color name or 0-15 int to an ANSI code offset (fg base 30,
+    bg base 40). Bright colors are 8-15 or BRIGHT_<name>."""
+    if isinstance(v, bool):
+        v = int(v)
+    if isinstance(v, (int, float)):
+        n = int(v)
+        if n < 0 or n > 15:
+            raise QBXError('TypeError', 'Color index must be 0-15.', node.line, node.col)
+        return base + (n & 7) + (60 if n > 7 else 0)
+    s = str(v).upper().replace(' ', '_')
+    bright = False
+    if s.startswith('BRIGHT_'):
+        bright = True
+        s = s[7:]
+    if s not in COLOR_NAMES:
+        raise QBXError('TypeError', "Unknown color '%s'." % v, node.line, node.col)
+    return base + COLOR_NAMES[s] + (60 if bright else 0)
+
 TYPE_ALIASES = {
     'INT': 'INT', 'INTEGER': 'INT', 'FLOAT': 'FLOAT', 'DOUBLE': 'FLOAT',
     'STRING': 'STRING', 'STR': 'STRING', 'BOOL': 'BOOL', 'BOOLEAN': 'BOOL',
@@ -74,6 +97,8 @@ class Interpreter:
         self.env = Env(None, 'module')
         self.gui_api = None
         self.script_args = []
+        self.color_fg = None
+        self.color_bg = None
         install_builtins(self)
 
     # -- helpers ----------------------------------------------------------
@@ -111,7 +136,17 @@ class Interpreter:
             self.do_dim(node, env)
         elif k == 'Print':
             vals = [to_display(self.eval(e, env)) for e in node.exprs]
-            self.out.write(' '.join(vals) + '\n')
+            line = ' '.join(vals)
+            if self.color_fg is not None or self.color_bg is not None:
+                codes = []
+                if self.color_fg is not None:
+                    codes.append(str(self.color_fg))
+                if self.color_bg is not None:
+                    codes.append(str(self.color_bg))
+                line = '\x1b[' + ';'.join(codes) + 'm' + line + '\x1b[0m'
+            self.out.write(line + '\n')
+        elif k == 'Color':
+            self.do_color(node, env)
         elif k == 'If':
             for cond, body in node.branches:
                 if truthy(self.eval(cond, env)):
@@ -417,6 +452,16 @@ class Interpreter:
                 cond_ok = not c
             else:
                 cond_ok = c
+
+    def do_color(self, node, env):
+        fg = self.eval(node.fg, env) if node.fg is not None else None
+        bg = self.eval(node.bg, env) if node.bg is not None else None
+        if node.fg is None:
+            self.color_fg = None
+            self.color_bg = None
+            return
+        self.color_fg = color_code(fg, 30, node)
+        self.color_bg = color_code(bg, 40, node) if node.bg is not None else None
 
     def do_try(self, node, env):
         try:
