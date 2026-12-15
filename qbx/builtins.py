@@ -162,6 +162,10 @@ def str_instr(ip, node, a):
 
 
 def str_toint(ip, node, a):
+    if isinstance(a[0], bool):
+        return 1 if a[0] else 0
+    if isinstance(a[0], (int, float)):
+        return int(a[0])
     v = _str(a, 0, node, 'TOINT').strip()
     try:
         return int(float(v)) if ('.' in v or 'e' in v.lower()) else int(v)
@@ -170,10 +174,15 @@ def str_toint(ip, node, a):
 
 
 def str_tofloat(ip, node, a):
+    if isinstance(a[0], bool):
+        return 1.0 if a[0] else 0.0
+    if isinstance(a[0], (int, float)):
+        return float(a[0])
+    v = _str(a, 0, node, 'TOFLOAT').strip()
     try:
-        return float(_str(a, 0, node, 'TOFLOAT').strip())
+        return float(v)
     except ValueError:
-        _err('TypeError', 'Cannot convert to FLOAT.', node)
+        _err('TypeError', "Cannot convert %r to FLOAT." % v, node)
 
 
 def str_tostring(ip, node, a):
