@@ -10,7 +10,7 @@
 ' Run:  python -m qbx todoapp/main.bas
 ' =============================================================
 
-DIM DATA_FILE AS STRING = "todo_data.json"
+DIM DATA_FILE AS STRING = SYSTEM.APPDIR() + "/todo_data.json"
 DIM tasks AS LIST = []
 DIM view AS LIST = []
 DIM filter_mode AS STRING = "ALL"
