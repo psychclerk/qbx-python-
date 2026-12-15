@@ -192,6 +192,25 @@ def str_endswith(ip, node, a):
     return _str(a, 0, node, 'ENDSWITH').endswith(_str(a, 1, node, 'ENDSWITH'))
 
 
+def str_chr(ip, node, a):
+    """CHR(n) — the character with Unicode code point n (QBasic CHR$)."""
+    n = _int(a, 0, node, 'CHR')
+    if n < 0 or n > 0x10FFFF:
+        _err('TypeError', 'CHR code must be 0-1114111.', node)
+    try:
+        return chr(n)
+    except ValueError:
+        _err('TypeError', 'Invalid character code %d.' % n, node)
+
+
+def str_asc(ip, node, a):
+    """ASC(s) — the code point of a one-character string (QBasic ASC)."""
+    s = _str(a, 0, node, 'ASC')
+    if len(s) != 1:
+        _err('TypeError', 'ASC expects a one-character string.', node)
+    return ord(s)
+
+
 # ---- DATE ------------------------------------------------------------------
 def date_now(ip, node, a):
     return _dt.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
@@ -593,6 +612,7 @@ def install_builtins(interp):
         'INSTR': str_instr, 'TOINT': str_toint, 'TOFLOAT': str_tofloat,
         'TOSTRING': str_tostring, 'CONTAINS': str_contains,
         'STARTSWITH': str_startswith, 'ENDSWITH': str_endswith,
+        'CHR': str_chr, 'ASC': str_asc,
     }))
     env.declare('DATE', Namespace('DATE', {
         'NOW': date_now, 'TODAY': date_today, 'TIME': date_time,
@@ -810,6 +830,7 @@ def install_builtins(interp):
         'REPLACE': str_replace, 'SPLIT': str_split, 'JOIN': str_join,
         'INSTR': str_instr, 'CONTAINS': str_contains,
         'STARTSWITH': str_startswith, 'ENDSWITH': str_endswith,
+        'CHR': str_chr, 'ASC': str_asc,
     }
     for name, fn in bare.items():
         env.declare(name, Builtin(name, fn))

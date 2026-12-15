@@ -965,6 +965,21 @@ OK("ENDSWITH true", ENDSWITH("hello", "lo"))
 OK("STRING.ENDSWITH false", NOT STRING.ENDSWITH("hello", "he"))
 OK_S("chain of string fns", UPPER(LEFT("abcdef", 3)), "ABC")
 OK_S("REPLACE then TRIM", TRIM(REPLACE("  a  ", "a", "b")), "b")
+OK_S("CHR letters", CHR(65) + CHR(66) + CHR(67), "ABC")
+OK_S("STRING.CHR dollar", STRING.CHR(36), "$")
+OK_I("LEN of CHR tab", LEN(CHR(9)), 1)
+OK_S("CHR non-ascii", CHR(233), "é")
+OK_I("ASC letter", ASC("A"), 65)
+OK_I("STRING.ASC symbol", STRING.ASC("x"), 120)
+OK_I("ASC CHR round trip", ASC(CHR(90)), 90)
+OK_I("ASC single char", ASC(MID("abc", 2, 1)), 98)
+DIM asc_err AS STRING = ""
+TRY
+    DIM bad_asc AS INT = ASC("ab")
+CATCH asc_e
+    asc_err = asc_e
+END TRY
+OK("ASC multi-char string caught", INSTR(asc_err, "one-character") > 0)
 
 ' ======================================================================= MATH
 BEGIN_GROUP("math")
@@ -1331,8 +1346,7 @@ OK_S("list display brackets", LEFT(STRING.TOSTRING([9]), 1), "[")
 ' ====================================================================== COLOR
 BEGIN_GROUP("color")
 
-IMPORT builtins AS pbi
-DIM esc AS STRING = pbi.chr(27)
+DIM esc AS STRING = CHR(27)
 DIM rst AS STRING = esc + "[0m"
 
 COLOR "RED"

@@ -116,7 +116,8 @@ menu and event in one window.
 - Common dialogs: `GUI.YESNO(msg)`, `GUI.CONFIRM(msg)` → BOOL, `GUI.INPUT(prompt, default)` → STRING, `GUI.FILEOPEN(title, wildcard, path)`, `GUI.FILESAVE(...)`, `GUI.FOLDERSEL(title, path)` → path or NULL; console fallbacks when headless
 - SQLite `DB.*` namespace with parameterised queries, transactions,
   BACKUP/RESTORE.
-- Standard library namespaces + bare helpers (`LEN`, `ABS`, `INT_PARSE`, ...).
+- Standard library namespaces + bare helpers (`LEN`, `ABS`, `INT_PARSE`, ...);
+  QBasic `CHR(n)` / `ASC(s)` (also `STRING.CHR` / `STRING.ASC`).
 - WEBVIEW / HTMLVIEW — embedded browser (wx.html2.WebView) with an
   wx.html.HtmlWindow fallback; binds to a STRING var holding a URL or raw HTML,
   or set a static page with `URL "..."`.
