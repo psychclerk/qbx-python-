@@ -713,12 +713,75 @@ def install_builtins(interp):
         ip.out.write('[SHOWWINDOW] %s (headless)\n' % name)
         return None
 
+    def gui_editop(op):
+        def run(ip, node, a):
+            if ip.gui_api:
+                return getattr(ip.gui_api, op.lower())()
+            ip.out.write('[EDIT] %s requires a GUI.\n' % op)
+            return None
+        return run
+
+    def gui_find(ip, node, a):
+        text = to_display(a[0]) if a else ''
+        if ip.gui_api:
+            return ip.gui_api.find(text)
+        ip.out.write('[FIND] %s (headless)\n' % text)
+        return False
+
+    def gui_replace(ip, node, a):
+        find = to_display(a[0]) if a else ''
+        repl = to_display(a[1]) if len(a) > 1 else ''
+        if ip.gui_api:
+            return ip.gui_api.replace(find, repl)
+        ip.out.write('[REPLACE] %s -> %s (headless)\n' % (find, repl))
+        return 0
+
+    def gui_fontdialog(ip, node, a):
+        current = to_display(a[0]) if a else ''
+        if ip.gui_api:
+            return ip.gui_api.fontdialog(current)
+        ip.out.write('[FONTDIALOG] requires a GUI.\n')
+        return None
+
+    def gui_setfont(ip, node, a):
+        face = to_display(a[0]) if a else ''
+        size = a[1] if len(a) > 1 else 10
+        if ip.gui_api:
+            return ip.gui_api.setfont(face, size)
+        ip.out.write('[SETFONT] %s %s (headless)\n' % (face, size))
+        return None
+
+    def gui_show_id(ip, node, a):
+        wid = to_display(a[0]) if a else ''
+        if ip.gui_api:
+            return ip.gui_api.show(wid)
+        ip.out.write('[SHOW] %s (headless)\n' % wid)
+        return None
+
+    def gui_hide_id(ip, node, a):
+        wid = to_display(a[0]) if a else ''
+        if ip.gui_api:
+            return ip.gui_api.hide(wid)
+        ip.out.write('[HIDE] %s (headless)\n' % wid)
+        return None
+
+    def gui_visible(ip, node, a):
+        wid = to_display(a[0]) if a else ''
+        if ip.gui_api:
+            return ip.gui_api.visible(wid)
+        return True
+
     env.declare('GUI', Namespace('GUI', {
         'ALERT': gui_alert, 'NOTIFY': gui_notify, 'CLOSE': gui_close,
         'QUIT': gui_quit, 'YESNO': gui_yesno, 'CONFIRM': gui_confirm,
         'INPUT': gui_input, 'FILEOPEN': gui_fileopen,
         'FILESAVE': gui_filesave, 'FOLDERSEL': gui_foldersel,
         'SHOWDIALOG': gui_showdialog, 'SHOWWINDOW': gui_showwindow,
+        'CUT': gui_editop('CUT'), 'COPY': gui_editop('COPY'),
+        'PASTE': gui_editop('PASTE'), 'SELECTALL': gui_editop('SELECTALL'),
+        'FIND': gui_find, 'REPLACE': gui_replace,
+        'FONTDIALOG': gui_fontdialog, 'SETFONT': gui_setfont,
+        'SHOW': gui_show_id, 'HIDE': gui_hide_id, 'VISIBLE': gui_visible,
     }))
 
     bare = {

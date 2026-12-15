@@ -150,6 +150,129 @@ if wx is not None:
             self.b.refresh_all()
             return fr
 
+        def _focused_editor(self):
+            w = None
+            try:
+                w = wx.Window.FindFocus()
+            except Exception:
+                w = None
+            if w is not None and hasattr(w, 'GetText'):
+                return w
+            return self.b.editors[0] if self.b.editors else None
+
+        def cut(self):
+            w = self._focused_editor()
+            if w is not None and hasattr(w, 'Cut'):
+                w.Cut()
+            return None
+
+        def copy(self):
+            w = self._focused_editor()
+            if w is not None and hasattr(w, 'Copy'):
+                w.Copy()
+            return None
+
+        def paste(self):
+            w = self._focused_editor()
+            if w is not None and hasattr(w, 'Paste'):
+                w.Paste()
+            return None
+
+        def selectall(self):
+            w = self._focused_editor()
+            if w is not None and hasattr(w, 'SelectAll'):
+                w.SelectAll()
+            return None
+
+        def find(self, text):
+            w = self._focused_editor()
+            if w is None or not str(text):
+                return False
+            s = w.GetText()
+            sel = w.GetSelection()
+            try:
+                start = sel[1]
+            except (TypeError, KeyError):
+                start = 0
+            if not isinstance(start, int):
+                start = 0
+            idx = s.find(str(text), start)
+            if idx == -1:
+                idx = s.find(str(text))
+            if idx == -1:
+                return False
+            w.SetSelection(idx, idx + len(str(text)))
+            return True
+
+        def replace(self, find, repl):
+            w = self._focused_editor()
+            if w is None or not str(find):
+                return 0
+            s = w.GetText()
+            n = s.count(str(find))
+            if n:
+                w.SetText(s.replace(str(find), str(repl)))
+            return n
+
+        def fontdialog(self, current=''):
+            face, size = '', None
+            if str(current):
+                parts = str(current).split('|')
+                face = parts[0]
+                try:
+                    size = int(parts[1])
+                except (IndexError, ValueError):
+                    size = None
+            data = wx.FontData()
+            if face:
+                data.SetInitialFont(wx.Font(
+                    size or 10, wx.FONTFAMILY_TELETYPE,
+                    wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_NORMAL, False, face))
+            dlg = wx.FontDialog(None, data)
+            r = dlg.ShowModal()
+            if r == wx.ID_OK:
+                f = dlg.GetFontData().GetChosenFont()
+                val = '%s|%d' % (f.GetFaceName(), f.GetPointSize())
+            else:
+                val = None
+            dlg.Destroy()
+            return val
+
+        def setfont(self, face, size):
+            try:
+                f = wx.Font(int(size), wx.FONTFAMILY_TELETYPE,
+                            wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_NORMAL,
+                            False, str(face))
+            except Exception:
+                return None
+            for ed in self.b.editors:
+                ed.SetFont(f)
+            return None
+
+        def show(self, wid):
+            w = self.b.widgets_by_id.get(str(wid).upper())
+            if w is not None:
+                w.Show(True)
+                self._relayout()
+            return None
+
+        def hide(self, wid):
+            w = self.b.widgets_by_id.get(str(wid).upper())
+            if w is not None:
+                w.Show(False)
+                self._relayout()
+            return None
+
+        def visible(self, wid):
+            w = self.b.widgets_by_id.get(str(wid).upper())
+            return bool(w is not None and w.IsShown())
+
+        def _relayout(self):
+            fr = self.b.main_frame
+            if fr is not None:
+                fr.Layout()
+                self.b.refresh_all()
+
 
 
 class _Builder:
@@ -164,6 +287,8 @@ class _Builder:
         self.built_dialogs = {}
         self.splitter_holders = []
         self.parent_listboxes = {}
+        self.widgets_by_id = {}
+        self.editors = []
         self.api = _GuiApi(self)
         interp.gui_api = self.api
         for wdef in interp.windows:
@@ -409,6 +534,21 @@ class _Builder:
         return mb
 
     # -- containers ---------------------------------------------------------------
+    def flex(self, node, default=0):
+        f = self.attr(node, 'FLEX')
+        if f is None:
+            return default
+        try:
+            return max(0, int(f))
+        except (TypeError, ValueError):
+            return default
+
+    def register_id(self, node, obj):
+        wid = self.attr(node, 'ID')
+        if wid is not None and obj is not None and hasattr(obj, 'Show'):
+            self.widgets_by_id[str(wid).upper()] = obj
+        return obj
+
     def add_child(self, parent, sizer, node, grow=False):
         k = node.gkind
         border = self.dip(parent, 4)
@@ -428,21 +568,26 @@ class _Builder:
             sub = wx.BoxSizer(orient)
             for child in node.children:
                 self.add_child(parent, sub, child, grow=True)
-            sizer.Add(sub, 1 if grow else 0, wx.EXPAND | wx.ALL, border)
+            self.register_id(node, None)
+            sizer.Add(sub, self.flex(node, 1 if grow else 0),
+                      wx.EXPAND | wx.ALL, border)
         elif k == 'PANEL':
             panel = wx.Panel(parent)
             ps = wx.BoxSizer(wx.VERTICAL)
             panel.SetSizer(ps)
             for child in node.children:
                 self.add_child(panel, ps, child, grow=True)
-            sizer.Add(panel, 1 if grow else 0, wx.EXPAND | wx.ALL, border)
+            self.register_id(node, panel)
+            sizer.Add(panel, self.flex(node, 1 if grow else 0),
+                      wx.EXPAND | wx.ALL, border)
         elif k == 'GROUP':
             label = self.eval_display(node.args[0]) if node.args else ''
             box = wx.StaticBoxSizer(wx.VERTICAL, parent, label=label)
             sb = box.GetStaticBox()
             for child in node.children:
                 self.add_child(sb, box, child, grow=True)
-            sizer.Add(box, 1 if grow else 0, wx.EXPAND | wx.ALL, border)
+            sizer.Add(box, self.flex(node, 1 if grow else 0),
+                      wx.EXPAND | wx.ALL, border)
         elif k == 'GRID':
             cols = int(self.attr(node, 'COLS', 2) or 2)
             gs = wx.GridSizer(cols, self.dip(parent, 4), self.dip(parent, 4))
@@ -499,7 +644,8 @@ class _Builder:
                 sp.Bind(wx.EVT_SPLITTER_SASH_POS_CHANGED, on_sash_moved)
             else:
                 sp.Initialize(p1)
-            sizer.Add(sp, 1 if grow else 0, wx.EXPAND | wx.ALL, border)
+            sizer.Add(sp, self.flex(node, 1 if grow else 0),
+                      wx.EXPAND | wx.ALL, border)
         elif k == 'MENUBAR':
             pass
         else:
@@ -510,7 +656,9 @@ class _Builder:
             ex = self.attr(node, 'EXPAND')
             if ex is not None and truthy(ex):
                 prop, expand = 1, True
+            prop = self.flex(node, prop)
             flag = (wx.EXPAND | wx.ALL) if expand else wx.ALL
+            self.register_id(node, ctrl)
             sizer.Add(ctrl, prop, flag, border)
 
     @staticmethod
@@ -968,6 +1116,7 @@ class _Builder:
             from .styled import configure_qbx_stc
             ctrl = stc.StyledTextCtrl(parent)
             configure_qbx_stc(ctrl)
+            self.editors.append(ctrl)
             ctrl.SetText(str(self.get_var(name, '') or ''))
             onchange = self.handler(node, 'ONCHANGE')
             builder = self
@@ -1067,6 +1216,7 @@ class _Builder:
         splitter = wx.SplitterWindow(parent)
         editor = stc.StyledTextCtrl(splitter)
         configure_qbx_stc(editor)
+        self.editors.append(editor)
         preview = html.HtmlWindow(splitter)
         splitter.SplitVertically(editor, preview)
         splitter.SetSashPosition(splitter.FromDIP(320))

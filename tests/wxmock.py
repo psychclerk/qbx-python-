@@ -216,6 +216,12 @@ class Widget:
     def SetToolTip(self, tip):
         self.tooltip = tip
 
+    def Show(self, show=True):
+        self.shown = bool(show)
+
+    def IsShown(self):
+        return self.shown
+
     def SetMinSize(self, s):
         self.min_size = s
 
@@ -398,6 +404,27 @@ class TextCtrl(Widget):
 
     def SetEditable(self, e):
         self.editable = e
+
+    def Cut(self):
+        self.cut_called = True
+
+    def Copy(self):
+        self.copy_called = True
+
+    def Paste(self):
+        self.paste_called = True
+
+    def SelectAll(self):
+        self.selectall_called = True
+
+    def GetSelection(self):
+        return getattr(self, 'sel_range', (0, 0))
+
+    def SetSelection(self, a, b=None):
+        self.sel_range = (a, b if b is not None else a)
+
+    def SetFont(self, f):
+        self.font = f
 
     def SetReadOnly(self, ro):
         self.readonly = ro
@@ -814,6 +841,66 @@ class TextEntryDialog(FileDialog):
         return self.value
 
 
+class Font:
+    def __init__(self, size=10, family=0, style=0, weight=0, underline=False,
+                 face=''):
+        self.size = size
+        self.family = family
+        self.face = face
+
+    def IsOk(self):
+        return True
+
+    def GetFaceName(self):
+        return self.face
+
+    def GetPointSize(self):
+        return self.size
+
+    def SetPointSize(self, size):
+        self.size = size
+
+    def Bold(self):
+        return self
+
+
+class FontData:
+    def __init__(self):
+        self.initial = None
+
+    def SetInitialFont(self, f):
+        self.initial = f
+
+
+FONTDIALOG_RESULTS = []    # queued (face, size) tuples; empty = cancelled
+
+
+class FontDialog:
+    def __init__(self, parent=None, data=None):
+        self.data = data
+        if FONTDIALOG_RESULTS:
+            face, size = FONTDIALOG_RESULTS.pop(0)
+            self.chosen = Font(size, face=face)
+            self.result = 5100
+        else:
+            self.chosen = None
+            self.result = 5101
+
+    def ShowModal(self):
+        return self.result
+
+    def GetFontData(self):
+        outer = self
+
+        class FD:
+            def GetChosenFont(self):
+                return outer.chosen
+        return FD()
+
+    def Destroy(self):
+        pass
+
+
 class HtmlWindow(Widget):
     def __init__(self, parent=None, **kw):
         super().__init__(parent)
@@ -882,7 +969,7 @@ class StyledTextCtrl(TextCtrl):
         self.goto_line = line
 
     def SetSelection(self, a, b=None):
-        pass
+        self.sel_range = (a, b if b is not None else a)
 
     def PositionFromLine(self, l):
         return 0
@@ -947,13 +1034,25 @@ def install():
         'FONTWEIGHT_NORMAL': 90, 'ART_NEW': 'art_new',
         'ART_FILE_OPEN': 'art_open', 'ART_FILE_SAVE': 'art_save',
         'ART_GO_FORWARD': 'art_go', 'ART_CROSS_MARK': 'art_x',
+        'ART_CUT': 'art_cut', 'ART_COPY': 'art_copy',
+        'ART_PASTE': 'art_paste', 'ART_FIND': 'art_find',
         'ART_DELETE': 'art_delete', 'ART_TOOLBAR': 'client',
     'ART_NORMAL_FILE2': 'f2',
     }
     for k, v in consts.items():
         setattr(wx, k, v)
     wx.NullBitmap = Bitmap('null')
+
+    class WindowNamespace:
+        @staticmethod
+        def FindFocus():
+            return FOCUSED[-1] if FOCUSED else None
+    wx.Window = WindowNamespace
     wx.ART_TOOLBAR = 'client'
+
+    wx.Font = Font
+    wx.FontData = FontData
+    wx.FontDialog = FontDialog
 
     stc = types.ModuleType('wx.stc')
     for k in ('STC_LEX_CONTAINER', 'STC_MARGIN_NUMBER', 'SC_IV_LOOKBOTH',

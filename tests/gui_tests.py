@@ -766,6 +766,93 @@ def test_dpi_scaling():
 TRUE_VAL = True
 
 
+EDIT_SRC = '''
+    DIM code AS STRING = "PRINT 1\\nPRINT 2\\n"
+
+    WINDOW W
+        TITLE "Edit"
+        SIZE 600, 400
+        LAYOUT VERTICAL
+            SPLITTER VERTICAL
+                SASHPOS 300
+                CODEEDITOR code
+                    EXPAND TRUE
+                    FLEX 3
+                END CODEEDITOR
+                PANEL
+                    ID "nav"
+                    LAYOUT VERTICAL
+                        LABEL "nav"
+                    END LAYOUT
+                END PANEL
+            END SPLITTER
+            PANEL
+                ID "console"
+                FLEX 2
+                LAYOUT VERTICAL
+                    LABEL "console"
+                END LAYOUT
+            END PANEL
+        END LAYOUT
+    END WINDOW
+'''
+
+
+def test_edit_options():
+    interp = run_prog(EDIT_SRC)
+    b = _builder()
+    api = b.api
+    ed = b.editors[0]
+
+    console = b.widgets_by_id.get('CONSOLE')
+    nav = b.widgets_by_id.get('NAV')
+    check('ID registry built', console is not None and nav is not None)
+    check('visible by default', api.visible('console'))
+    api.hide('console')
+    check('hide hides panel', not console.shown and
+          not api.visible('console'))
+    api.show('console')
+    check('show restores panel', console.shown and api.visible('console'))
+
+    wxmock.FOCUSED.clear()
+    ed.SetFocus()
+    api.selectall()
+    check('selectall reaches focus', getattr(ed, 'selectall_called', False))
+    api.copy()
+    check('copy reaches focus', getattr(ed, 'copy_called', False))
+    api.cut()
+    check('cut reaches focus', getattr(ed, 'cut_called', False))
+    api.paste()
+    check('paste reaches focus', getattr(ed, 'paste_called', False))
+
+    ok = api.find('2')
+    check('find locates text', ok and ed.GetSelection()[0] > 0)
+    check('find misses cleanly', api.find('absent') is False)
+    n = api.replace('PRINT', '?')
+    check('replace all', n == 2 and ed.GetText() == '? 1\n? 2\n')
+
+    wxmock.FONTDIALOG_RESULTS.append(('Consolas', 12))
+    picked = api.fontdialog('Courier New|10')
+    check('fontdialog returns face|size', picked == 'Consolas|12')
+    api.setfont('Consolas', 12)
+    check('setfont applied to editor', getattr(ed, 'font', None) is
+          not None and ed.font.GetFaceName() == 'Consolas')
+
+    sp = [s for s in all_of(b.main_frame, wx.SplitterWindow)][0]
+    sizer = sp.GetContainingSizer()
+    prop = [i[1] for i in sizer.items if i[0] is sp][0]
+    check('splitter default grow', prop == 1)
+    pane1 = sp.split[1]
+    ps1 = pane1.sizer
+    sizer_items = [(type(i[0]).__name__, i[1]) for i in ps1.items]
+    check('editor flex 3 in pane', sizer_items[0] == ('StyledTextCtrl', 3),
+          str(sizer_items))
+    csizer = console.GetContainingSizer()
+    cprop = [i[1] for i in csizer.items if i[0] is console][0]
+    check('console flex 2', cprop == 2)
+
+
+
 def main():
     global _last_builder
     orig = gui._Builder.__init__
@@ -777,7 +864,8 @@ def main():
 
     for fn in (test_build_all_widgets, test_events, test_tableview_treeview,
                test_gui_api_dialogs, test_error_paths,
-               test_onclose_and_lifecycle, test_dpi_scaling):
+               test_onclose_and_lifecycle, test_dpi_scaling,
+               test_edit_options):
         print('\n== %s ==' % fn.__name__)
         try:
             fn()

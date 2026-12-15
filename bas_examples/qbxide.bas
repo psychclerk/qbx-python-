@@ -12,6 +12,10 @@ DIM func_list AS STRING = ""
 DIM func_items AS LIST = []
 DIM func_lines AS DICT = {}
 DIM code_line AS INT = 0
+DIM console_on AS BOOL = TRUE
+DIM nav_on AS BOOL = TRUE
+DIM editor_font AS STRING = ""
+DIM last_find AS STRING = ""
 
 WINDOW IDE
     TITLE "QBX IDE"
@@ -34,9 +38,42 @@ WINDOW IDE
                 ONCLICK DO_EXIT()
             END MENUITEM
         END MENU
+        MENU "Edit"
+            MENUITEM "Cut"
+                ONCLICK DO_CUT()
+            END MENUITEM
+            MENUITEM "Copy"
+                ONCLICK DO_COPY()
+            END MENUITEM
+            MENUITEM "Paste"
+                ONCLICK DO_PASTE()
+            END MENUITEM
+            MENUITEM "Select All"
+                ONCLICK DO_SELECTALL()
+            END MENUITEM
+            MENUITEM "-"
+            MENUITEM "Find..."
+                ONCLICK DO_FIND()
+            END MENUITEM
+            MENUITEM "Replace..."
+                ONCLICK DO_REPLACE()
+            END MENUITEM
+        END MENU
         MENU "Run"
             MENUITEM "Run program"
                 ONCLICK DO_RUN()
+            END MENUITEM
+        END MENU
+        MENU "Options"
+            MENUITEM "Font..."
+                ONCLICK DO_FONT()
+            END MENUITEM
+            MENUITEM "-"
+            MENUITEM "Toggle Console"
+                ONCLICK TOGGLE_CONSOLE()
+            END MENUITEM
+            MENUITEM "Toggle Function Nav"
+                ONCLICK TOGGLE_NAV()
             END MENUITEM
         END MENU
         MENU "Help"
@@ -59,41 +96,63 @@ WINDOW IDE
         TOOL "Run" ICON ART_GO_FORWARD
             ONCLICK DO_RUN()
         END TOOL
+        TOOL "Cut" ICON ART_CUT
+            ONCLICK DO_CUT()
+        END TOOL
+        TOOL "Copy" ICON ART_COPY
+            ONCLICK DO_COPY()
+        END TOOL
+        TOOL "Paste" ICON ART_PASTE
+            ONCLICK DO_PASTE()
+        END TOOL
+        TOOL "Find" ICON ART_FIND
+            ONCLICK DO_FIND()
+        END TOOL
     END TOOLBAR
 
     LAYOUT VERTICAL
         SPLITTER VERTICAL
             SASHPOS 430
+            FLEX 3
             CODEEDITOR code
                 LABEL "Source"
                 LINEVAR code_line
                 EXPAND TRUE
                 ONCHANGE UPDATE_FUNCS()
             END CODEEDITOR
-            LAYOUT VERTICAL
-                TEXTBOX func_search
-                    EXPAND TRUE
-                    LABEL "Search Functions"
-                    ONCHANGE UPDATE_FUNCS()
-                    PLACEHOLDER "type to filter"
-                END TEXTBOX
-                LISTBOX func_list
-                    LABEL "Functions"
-                    ITEMS func_items
-                    EXPAND TRUE
-                    ONCHANGE NAV_TO()
-                END LISTBOX
-            END LAYOUT
+            PANEL
+                ID "nav"
+                LAYOUT VERTICAL
+                    TEXTBOX func_search
+                        EXPAND TRUE
+                        LABEL "Search Functions"
+                        ONCHANGE UPDATE_FUNCS()
+                        PLACEHOLDER "type to filter"
+                    END TEXTBOX
+                    LISTBOX func_list
+                        LABEL "Functions"
+                        ITEMS func_items
+                        EXPAND TRUE
+                        ONCHANGE NAV_TO()
+                    END LISTBOX
+                END LAYOUT
+            END PANEL
         END SPLITTER
-        ROW
-            BUTTON "Clear"
-                ONCLICK DO_CLEAR()
-            END BUTTON
-        END ROW
-        TEXTAREA console_text
-            LABEL "Console"
-            EXPAND TRUE
-        END TEXTAREA
+        PANEL
+            ID "console"
+            FLEX 2
+            LAYOUT VERTICAL
+                ROW
+                    BUTTON "Clear"
+                        ONCLICK DO_CLEAR()
+                    END BUTTON
+                END ROW
+                TEXTAREA console_text
+                    LABEL "Console"
+                    EXPAND TRUE
+                END TEXTAREA
+            END LAYOUT
+        END PANEL
     END LAYOUT
 END WINDOW
 
@@ -172,6 +231,97 @@ END SUB
 SUB DO_CLEAR()
     console_text = ""
     status = "console cleared"
+END SUB
+
+' ---- Edit operations ---------------------------------------------------
+
+SUB DO_CUT()
+    GUI.CUT()
+    status = "cut"
+END SUB
+
+SUB DO_COPY()
+    GUI.COPY()
+    status = "copied"
+END SUB
+
+SUB DO_PASTE()
+    GUI.PASTE()
+    status = "pasted"
+END SUB
+
+SUB DO_SELECTALL()
+    GUI.SELECTALL()
+    status = "selected all"
+END SUB
+
+SUB DO_FIND()
+    DIM term AS STRING = GUI.INPUT("Find text:", last_find)
+    IF term = "" THEN
+        status = "find cancelled"
+        RETURN
+    END IF
+    last_find = term
+    IF GUI.FIND(term) THEN
+        status = "found: " + term
+    ELSE
+        GUI.NOTIFY("Not found: " + term)
+        status = "not found: " + term
+    END IF
+END SUB
+
+SUB DO_REPLACE()
+    DIM term AS STRING = GUI.INPUT("Find text:", last_find)
+    IF term = "" THEN
+        status = "replace cancelled"
+        RETURN
+    END IF
+    DIM repl AS STRING = GUI.INPUT("Replace " + term + " with:", "")
+    IF repl = "" THEN
+        status = "replace cancelled"
+        RETURN
+    END IF
+    DIM n AS INT = GUI.REPLACE(term, repl)
+    last_find = term
+    status = "replaced " + n + " occurrence(s)"
+    GUI.NOTIFY(status)
+END SUB
+
+' ---- Options ------------------------------------------------------------
+
+SUB DO_FONT()
+    DIM picked AS STRING = GUI.FONTDIALOG(editor_font)
+    IF picked = "" OR picked = NULL THEN
+        status = "font unchanged"
+        RETURN
+    END IF
+    editor_font = picked
+    DIM parts AS LIST = SPLIT(picked, "|")
+    GUI.SETFONT(parts[0], TOINT(parts[1]))
+    status = "font: " + parts[0] + " " + parts[1]
+END SUB
+
+SUB TOGGLE_CONSOLE()
+    console_on = NOT console_on
+    IF console_on THEN
+        GUI.SHOW("console")
+        status = "console shown"
+    ELSE
+        GUI.HIDE("console")
+        status = "console hidden"
+    END IF
+END SUB
+
+SUB TOGGLE_NAV()
+    nav_on = NOT nav_on
+    IF nav_on THEN
+        GUI.SHOW("nav")
+        UPDATE_FUNCS()
+        status = "function nav shown"
+    ELSE
+        GUI.HIDE("nav")
+        status = "function nav hidden"
+    END IF
 END SUB
 
 ' ---- Function navigator ------------------------------------------------

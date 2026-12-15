@@ -116,6 +116,12 @@ menu and event in one window.
   bridge automatically (Python lists/dicts become LIST/DICT, results are
   wrapped, QBX lists/dicts unwrap when passed in); Python exceptions surface
   as catchable QBX errors.
+- Editor support API: `GUI.CUT/COPY/PASTE/SELECTALL` (focused editor),
+  `GUI.FIND(text)` → BOOL, `GUI.REPLACE(find, repl)` → count,
+  `GUI.FONTDIALOG(current)` → "face|size" or NULL, `GUI.SETFONT(face, size)`,
+  and `GUI.SHOW(id) / GUI.HIDE(id) / GUI.VISIBLE(id)` for any widget or
+  container tagged with `ID "name"`.
+- `FLEX n` attribute on widgets/containers controls sizer proportions.
 - Errors with `file:line:col` + category; `THROW`, `TRY/CATCH/FINALLY`.
 
 ## Tests

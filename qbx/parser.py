@@ -22,7 +22,7 @@ ATTR_NAMES = {
     'ENABLED', 'FLEX', 'SPAN', 'ICON', 'ORIENTATION',
     'SEL', 'SELINDEX',
     'EXPAND', 'ICON', 'HIDDEN', 'WILDCARD', 'PROMPT',
-    'SASHPOS', 'STATUSBAR', 'URL',
+    'SASHPOS', 'STATUSBAR', 'URL', 'ID',
     'LINEVAR',
 }
 
