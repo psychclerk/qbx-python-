@@ -846,6 +846,42 @@ def install_builtins(interp):
             ip.gui_api.setvalue(wid, val)
         return None
 
+    def gui_tabtext(ip, node, a):
+        wid = to_display(a[0]) if a else ''
+        idx = int(a[1]) if len(a) > 1 else -1
+        if ip.gui_api:
+            return ip.gui_api.tabtext(wid, idx)
+        return ''
+
+    def gui_settabtext(ip, node, a):
+        wid = to_display(a[0]) if a else ''
+        idx = int(a[1]) if len(a) > 1 else -1
+        text = to_display(a[2]) if len(a) > 2 else ''
+        if ip.gui_api:
+            ip.gui_api.settabtext(wid, idx, text)
+        return None
+
+    def gui_settabtitle(ip, node, a):
+        wid = to_display(a[0]) if a else ''
+        idx = int(a[1]) if len(a) > 1 else -1
+        title = to_display(a[2]) if len(a) > 2 else ''
+        if ip.gui_api:
+            ip.gui_api.settabtitle(wid, idx, title)
+        return None
+
+    def gui_selecttab(ip, node, a):
+        wid = to_display(a[0]) if a else ''
+        idx = int(a[1]) if len(a) > 1 else -1
+        if ip.gui_api:
+            ip.gui_api.selecttab(wid, idx)
+        return None
+
+    def gui_tabcount(ip, node, a):
+        wid = to_display(a[0]) if a else ''
+        if ip.gui_api:
+            return ip.gui_api.tabcount(wid)
+        return 0
+
     env.declare('GUI', Namespace('GUI', {
         'ALERT': gui_alert, 'NOTIFY': gui_notify, 'CLOSE': gui_close,
         'QUIT': gui_quit, 'YESNO': gui_yesno, 'CONFIRM': gui_confirm,
@@ -859,6 +895,9 @@ def install_builtins(interp):
         'SETTHEME': gui_settheme,
         'FINDREPLACE': gui_findreplace,
         'SHOW': gui_show_id, 'HIDE': gui_hide_id, 'VISIBLE': gui_visible,
+        'TABTEXT': gui_tabtext, 'SETTABTEXT': gui_settabtext,
+        'SETTABTITLE': gui_settabtitle, 'SELECTTAB': gui_selecttab,
+        'TABCOUNT': gui_tabcount,
         'ENABLE': gui_enable, 'DISABLE': gui_disable,
         'SETVALUE': gui_setvalue, 'VALUE': gui_value,
         'ADDTAB': gui_addtab,

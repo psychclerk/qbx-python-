@@ -161,6 +161,57 @@ if wx is not None:
             return self.b.new_editor_page(nb, str(title) if title
                                           else 'untitled')
 
+        def _page_editor(self, nb, idx):
+            page = nb.GetPage(int(idx))
+            if page is None:
+                return None
+            for c in page.GetChildren():
+                if hasattr(c, 'GetText') and hasattr(c, 'SetText'):
+                    return c
+            return None
+
+        def tabtext(self, wid, idx):
+            nb = self.b.widgets_by_id.get(str(wid).upper())
+            if nb is None:
+                return ''
+            try:
+                ed = self._page_editor(nb, int(idx))
+            except Exception:
+                return ''
+            if ed is not None:
+                try:
+                    return ed.GetText()
+                except Exception:
+                    return ''
+            return ''
+
+        def settabtext(self, wid, idx, text):
+            nb = self.b.widgets_by_id.get(str(wid).upper())
+            if nb is None:
+                return
+            try:
+                ed = self._page_editor(nb, int(idx))
+                if ed is not None:
+                    ed.SetText(str(text))
+            except Exception:
+                pass
+
+        def settabtitle(self, wid, idx, title):
+            nb = self.b.widgets_by_id.get(str(wid).upper())
+            if nb is not None:
+                nb.SetPageText(int(idx), str(title))
+
+        def selecttab(self, wid, idx):
+            nb = self.b.widgets_by_id.get(str(wid).upper())
+            if nb is not None:
+                nb.SetSelection(int(idx))
+
+        def tabcount(self, wid):
+            nb = self.b.widgets_by_id.get(str(wid).upper())
+            if nb is not None:
+                return nb.GetPageCount()
+            return 0
+
         def new_editor_page(self, nb, title):
             import wx.stc as stc
             from .styled import configure_qbx_stc

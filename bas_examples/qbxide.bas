@@ -1,6 +1,6 @@
 ' qbxide.bas — the QBX IDE, written in QBX itself.
-' A tabbed code editor: six buffers, each in its own tab, with a function
-' navigator that repopulates automatically when you switch tabs.
+' A tabbed code editor: every New/Open gets its own tab, tracked in a
+' tab table (path / name / modified), with a function navigator.
 ' Run it from a terminal:
 '     python -m qbx bas_examples/qbxide.bas
 
@@ -13,13 +13,8 @@ DIM func_list AS DICT = NULL
 DIM func_items AS LIST = []
 DIM func_search AS STRING = ""
 DIM editor_font AS STRING = ""
-
-DIM buf1 AS STRING = "' Tab 1 demo\nFOR i = 1 TO 3\n    PRINT \"Hello \" + i\nNEXT\nPRINT \"Done\"\n"
-DIM buf2 AS STRING = ""
-DIM buf3 AS STRING = ""
-DIM buf4 AS STRING = ""
-DIM buf5 AS STRING = ""
-DIM buf6 AS STRING = ""
+DIM tabs AS LIST = []
+DIM untitled_n AS INT = 0
 
 WINDOW IDE
     TITLE "QBX IDE"
@@ -34,11 +29,14 @@ WINDOW IDE
             MENUITEM "Open..."
                 ONCLICK DO_OPEN()
             END MENUITEM
-            MENUITEM "Save..."
+            MENUITEM "Save"
                 ONCLICK DO_SAVE()
             END MENUITEM
-            MENUITEM "Reload from disk"
-                ONCLICK DO_RELOAD()
+            MENUITEM "Save As..."
+                ONCLICK DO_SAVE_AS()
+            END MENUITEM
+            MENUITEM "Close Tab"
+                ONCLICK DO_CLOSE_TAB()
             END MENUITEM
             MENUITEM "-"
             MENUITEM "Exit"
@@ -125,51 +123,8 @@ WINDOW IDE
             SASHPOS 784
             FLEX 3
             TABCONTROL docs
-                ID "docs"
-                STARTOPEN 1
-                ONCHANGE UPDATE_FUNCS()
                 TAB "1: untitled.bas"
                     CODEEDITOR buf1
-                        LABEL "Source"
-                        LINEVAR code_line
-                        EXPAND TRUE
-                        ONCHANGE TAB_SYNC()
-                    END CODEEDITOR
-                END TAB
-                TAB "2: untitled.bas"
-                    CODEEDITOR buf2
-                        LABEL "Source"
-                        LINEVAR code_line
-                        EXPAND TRUE
-                        ONCHANGE TAB_SYNC()
-                    END CODEEDITOR
-                END TAB
-                TAB "3: untitled.bas"
-                    CODEEDITOR buf3
-                        LABEL "Source"
-                        LINEVAR code_line
-                        EXPAND TRUE
-                        ONCHANGE TAB_SYNC()
-                    END CODEEDITOR
-                END TAB
-                TAB "4: untitled.bas"
-                    CODEEDITOR buf4
-                        LABEL "Source"
-                        LINEVAR code_line
-                        EXPAND TRUE
-                        ONCHANGE TAB_SYNC()
-                    END CODEEDITOR
-                END TAB
-                TAB "5: untitled.bas"
-                    CODEEDITOR buf5
-                        LABEL "Source"
-                        LINEVAR code_line
-                        EXPAND TRUE
-                        ONCHANGE TAB_SYNC()
-                    END CODEEDITOR
-                END TAB
-                TAB "6: untitled.bas"
-                    CODEEDITOR buf6
                         LABEL "Source"
                         LINEVAR code_line
                         EXPAND TRUE
@@ -200,46 +155,41 @@ WINDOW IDE
     END LAYOUT
 END WINDOW
 
-' ---- Buffer helpers ----------------------------------------------------
+' ---- Tab model ---------------------------------------------------------
+' tabs holds one DICT per open file: path, name, saved (content snapshot
+' at last save/open). The notebook page index matches the tabs index.
+
+FUNCTION ACTIVE_REC() AS DICT
+    IF docs < 0 OR docs >= tabs.COUNT THEN
+        RETURN NULL
+    END IF
+    RETURN tabs[docs]
+END FUNCTION
+
+SUB UPDATE_STATUS()
+    DIM rec AS DICT = ACTIVE_REC()
+    IF rec = NULL THEN
+        status = "no file"
+        RETURN
+    END IF
+    IF rec.modified THEN
+        status = rec.name + " *"
+    ELSE
+        status = rec.name
+    END IF
+END SUB
+
+' ---- Content helpers ---------------------------------------------------
 
 FUNCTION ACTIVE_TEXT() AS STRING
-    IF docs = 0 THEN
-        RETURN buf1
-    ELSEIF docs = 1 THEN
-        RETURN buf2
-    ELSEIF docs = 2 THEN
-        RETURN buf3
-    ELSEIF docs = 3 THEN
-        RETURN buf4
-    ELSEIF docs = 4 THEN
-        RETURN buf5
-    ELSEIF docs = 5 THEN
-        RETURN buf6
-    END IF
-    RETURN ""
+    RETURN GUI.TABTEXT("docs", docs)
 END FUNCTION
 
 SUB SET_ACTIVE(t AS STRING)
-    IF docs = 0 THEN
-        buf1 = t
-    ELSEIF docs = 1 THEN
-        buf2 = t
-    ELSEIF docs = 2 THEN
-        buf3 = t
-    ELSEIF docs = 3 THEN
-        buf4 = t
-    ELSEIF docs = 4 THEN
-        buf5 = t
-    ELSEIF docs = 5 THEN
-        buf6 = t
-    END IF
+    GUI.SETTABTEXT("docs", docs, t)
 END SUB
 
 ' ---- Function navigator ------------------------------------------------
-
-SUB TAB_SYNC()
-    UPDATE_FUNCS()
-END SUB
 
 SUB EXTRACT_NAME(u AS STRING, keyword AS STRING) AS STRING
     DIM rest AS STRING = MID(u, LEN(keyword) + 2)
@@ -290,11 +240,13 @@ END SUB
 ' ---- File operations ---------------------------------------------------
 
 SUB DO_NEW()
-    GUI.ADDTAB("docs", "untitled")
+    DIM n AS INT = GUI.ADDTAB("docs", "untitled" + STRING(untitled_n) + ".bas")
+    untitled_n = untitled_n + 1
+    DIM rec AS DICT = {"path": "", "name": "untitled" + STRING(untitled_n) + ".bas", "modified": FALSE, "saved": ""}
+    tabs.ADD(rec)
+    docs = n
     SET_ACTIVE("")
-    current_file = ""
-    status = "untitled.bas"
-    UPDATE_FUNCS()
+    UPDATE_STATUS()
 END SUB
 
 SUB DO_OPEN()
@@ -303,58 +255,91 @@ SUB DO_OPEN()
         status = "Open cancelled"
         RETURN
     END IF
-    GUI.ADDTAB("docs", f)
-    TRY
-        SET_ACTIVE(FILE.READ(f))
-        current_file = f
-        status = f
-        UPDATE_FUNCS()
-    CATCH e
-        PRINT "ERROR: cannot open " + f + ": " + e
-    END TRY
+    ' already open? select that tab
+    DIM i AS INT = 0
+    FOR EACH rec IN tabs
+        IF rec.path = f THEN
+            GUI.SELECTTAB("docs", i)
+            UPDATE_STATUS()
+            RETURN
+        END IF
+        i = i + 1
+    NEXT
+    ' new tab with the file loaded
+    GUI.ADDTAB("docs", BASENAME(f))
+    SET_ACTIVE(FILE.READ(f))
+    DIM rec2 AS DICT = {"path": f, "name": BASENAME(f), "modified": FALSE, "saved": ACTIVE_TEXT()}
+    tabs.ADD(rec2)
+    REFRESH_TITLES()
+    UPDATE_STATUS()
 END SUB
 
 SUB DO_SAVE()
-    DIM f AS STRING = GUI.FILESAVE("Save QBX file", "QBX files (*.bas)|*.bas|All files (*.*)|*.*", current_file)
-    IF f = "" OR f = NULL THEN
+    DIM rec AS DICT = ACTIVE_REC()
+    IF rec = NULL THEN RETURN
+    DIM p AS STRING = rec.path
+    IF p = "" OR p = NULL THEN
+        p = GUI.FILESAVE("Save QBX file", "QBX files (*.bas)|*.bas|All files (*.*)|*.*", "")
+        IF p = "" OR p = NULL THEN
+            status = "Save cancelled"
+            RETURN
+        END IF
+        rec.path = p
+        rec.name = BASENAME(p)
+    END IF
+    FILE.WRITE(p, ACTIVE_TEXT())
+    rec.saved = ACTIVE_TEXT()
+    rec.modified = FALSE
+    REFRESH_TITLES()
+    status = "saved " + rec.name
+END SUB
+
+SUB DO_SAVE_AS()
+    DIM rec AS DICT = ACTIVE_REC()
+    IF rec = NULL THEN RETURN
+    DIM p AS STRING = GUI.FILESAVE("Save As", "QBX files (*.bas)|*.bas|All files (*.*)|*.*", rec.path)
+    IF p = "" OR p = NULL THEN
         status = "Save cancelled"
         RETURN
     END IF
-    TRY
-        FILE.WRITE(f, ACTIVE_TEXT())
-        current_file = f
-        status = f
-    CATCH e
-        PRINT "ERROR: cannot save " + f + ": " + e
-    END TRY
+    rec.path = p
+    rec.name = BASENAME(p)
+    FILE.WRITE(p, ACTIVE_TEXT())
+    rec.saved = ACTIVE_TEXT()
+    rec.modified = FALSE
+    REFRESH_TITLES()
+    status = "saved " + rec.name
 END SUB
 
-SUB DO_RELOAD()
-    IF current_file = "" OR current_file = NULL THEN
-        status = "nothing to reload"
-        RETURN
+SUB DO_CLOSE_TAB()
+    DIM rec AS DICT = ACTIVE_REC()
+    IF rec = NULL THEN RETURN
+    IF rec.modified THEN
+        DIM ans AS STRING = GUI.ASKYESNO("Unsaved changes", "Save " + rec.name + " before closing?")
+        IF ans = "yes" THEN
+            DO_SAVE()
+        END IF
     END IF
-    TRY
-        SET_ACTIVE(FILE.READ(current_file))
-        UPDATE_FUNCS()
-        status = "reloaded " + current_file
-    CATCH e
-        PRINT "ERROR: cannot reload " + current_file + ": " + e
-        status = "reload failed"
-    END TRY
+    GUI.REMOVETAB("docs", docs)
+    tabs.REMOVE(docs)
+    IF docs >= tabs.COUNT THEN
+        docs = tabs.COUNT - 1
+    END IF
+    IF docs < 0 THEN docs = 0
+    UPDATE_STATUS()
 END SUB
 
 ' ---- Run ---------------------------------------------------------------
 
 SUB DO_RUN()
-    DIM target AS STRING = current_file
+    DIM target AS STRING = ACTIVE_REC().name
     IF target = "" OR target = NULL THEN
         target = "<buffer>"
     END IF
     status = "running " + target + "..."
     PRINT "---- run " + target + " ----"
     TRY
-        SYSTEM.RUN(ACTIVE_TEXT(), target)
+        SYSTEM.RUN(GUI.TABTEXT("docs", docs), target)
     CATCH e
         PRINT "ERROR: " + e
         status = "error running " + target
