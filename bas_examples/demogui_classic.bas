@@ -107,6 +107,25 @@ SUB RESET_FORM()
     status_message = "Form reset to defaults"
 END SUB
 
+SUB LIST_ADD()
+    demo_list.ADD("item " + (demo_list.COUNT + 1))
+    status_message = "Added item, count=" + demo_list.COUNT
+END SUB
+
+SUB LIST_REMOVE()
+    IF demo_list.COUNT > 0 THEN
+        demo_list.POP()
+        status_message = "Removed last item, count=" + demo_list.COUNT
+    ELSE
+        status_message = "List is already empty"
+    END IF
+END SUB
+
+SUB LIST_CLEAR()
+    demo_list.CLEAR()
+    status_message = "List cleared"
+END SUB
+
 SUB QUIT_DEMO()
     GUI.QUIT()
 END SUB
@@ -195,6 +214,21 @@ WINDOW Main
                     TITLE "Lists and tables"
                     LISTVIEW demo_list
                     TABLEVIEW demo_table
+                END TAB
+                TAB
+                    TITLE "Listview"
+                    LISTVIEW demo_list
+                    ROW
+                        BUTTON "Add"
+                            ONCLICK LIST_ADD()
+                        END BUTTON
+                        BUTTON "Remove Last"
+                            ONCLICK LIST_REMOVE()
+                        END BUTTON
+                        BUTTON "Clear"
+                            ONCLICK LIST_CLEAR()
+                        END BUTTON
+                    END ROW
                 END TAB
                 TAB
                     TITLE "Chart"
