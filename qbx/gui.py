@@ -148,101 +148,6 @@ if wx is not None:
             dlg.Destroy()
             return val if r == wx.ID_OK else None
 
-        def addtab(self, wid, title=''):
-            nb = self.b.widgets_by_id.get(str(wid).upper())
-            if nb is None:
-                return -1
-            pending = getattr(nb, '_qbx_pending', None)
-            if pending:
-                page, dtitle = pending.pop(0)
-                nb.AddPage(page, str(title) if title else str(dtitle))
-                nb.SetSelection(nb.GetPageCount() - 1)
-                return nb.GetPageCount() - 1
-            return self.new_editor_page(nb, str(title) if title
-                                        else 'untitled')
-
-        def _page_editor(self, nb, idx):
-            page = nb.GetPage(int(idx))
-            if page is None:
-                return None
-            for c in page.GetChildren():
-                if hasattr(c, 'GetText') and hasattr(c, 'SetText'):
-                    return c
-            return None
-
-        def tabtext(self, wid, idx):
-            nb = self.b.widgets_by_id.get(str(wid).upper())
-            if nb is None:
-                return ''
-            try:
-                ed = self._page_editor(nb, int(idx))
-            except Exception:
-                return ''
-            if ed is not None:
-                try:
-                    return ed.GetText()
-                except Exception:
-                    return ''
-            return ''
-
-        def settabtext(self, wid, idx, text):
-            nb = self.b.widgets_by_id.get(str(wid).upper())
-            if nb is None:
-                return
-            try:
-                ed = self._page_editor(nb, int(idx))
-                if ed is not None:
-                    ed.SetText(str(text))
-            except Exception:
-                pass
-
-        def settabtitle(self, wid, idx, title):
-            nb = self.b.widgets_by_id.get(str(wid).upper())
-            if nb is not None:
-                nb.SetPageText(int(idx), str(title))
-
-        def selecttab(self, wid, idx):
-            nb = self.b.widgets_by_id.get(str(wid).upper())
-            if nb is not None:
-                nb.SetSelection(int(idx))
-
-        def tabcount(self, wid):
-            nb = self.b.widgets_by_id.get(str(wid).upper())
-            if nb is not None:
-                return nb.GetPageCount()
-            return 0
-
-        def new_editor_page(self, nb, title):
-            import wx.stc as stc
-            from .styled import configure_qbx_stc
-            b = self.b
-            page = wx.Panel(nb)
-            ps = wx.BoxSizer(wx.VERTICAL)
-            page.SetSizer(ps)
-            name = '__BUF%d' % (nb.GetPageCount() + 1)
-            ctrl = stc.StyledTextCtrl(page)
-            configure_qbx_stc(ctrl, theme=None)
-            builder = b
-
-            def write(event, ctrl=ctrl, name=name, builder=builder):
-                if builder._updating:
-                    return
-                builder.set_var(name, ctrl.GetText())
-            ctrl.Bind(stc.EVT_STC_CHANGE, write)
-
-            def refresh(ctrl=ctrl, name=name, builder=builder):
-                v = str(builder.get_var(name, '') or '')
-                if ctrl.GetText() != v:
-                    ctrl.SetText(v)
-            b.refreshers.append(refresh)
-
-            ps.Add(ctrl, 1, wx.EXPAND | wx.ALL, b.dip(page, 4))
-            nb.AddPage(page, str(title))
-            nb.SetSelection(nb.GetPageCount() - 1)
-            b.editors.append(ctrl)
-            b.editor_names[id(ctrl)] = name
-            return nb.GetPageCount() - 1
-
         def showdialog(self, name):
             return self.b.show_dialog(str(name))
 
@@ -409,34 +314,6 @@ if wx is not None:
                 return bool(w.IsShown() and not w.IsBeingDeleted())
             except Exception:
                 return False
-
-        def enable(self, wid, on=True):
-            w = self.b.widgets_by_id.get(str(wid).upper())
-            if w is not None:
-                w.Enable(bool(on))
-
-        def disable(self, wid):
-            w = self.b.widgets_by_id.get(str(wid).upper())
-            if w is not None:
-                w.Disable()
-
-        def value(self, wid):
-            w = self.b.widgets_by_id.get(str(wid).upper())
-            if w is None:
-                return None
-            try:
-                return w.GetValue()
-            except Exception:
-                return None
-
-        def setvalue(self, wid, val):
-            w = self.b.widgets_by_id.get(str(wid).upper())
-            if w is None:
-                return
-            try:
-                w.SetValue(val)
-            except Exception:
-                pass
 
         def _relayout(self):
             fr = self.b.main_frame
@@ -934,13 +811,6 @@ class _Builder:
             sizer.Add(gs, 1 if grow else 0, wx.EXPAND | wx.ALL, border)
         elif k == 'TABCONTROL':
             nb = wx.Notebook(parent)
-            pending = []
-            start = self.attr(node, 'STARTOPEN')
-            try:
-                start = int(start) if start is not None else None
-            except (TypeError, ValueError):
-                start = None
-            added = 0
             for tab in node.children:
                 if tab.gkind != 'TAB':
                     continue
@@ -951,25 +821,7 @@ class _Builder:
                 page.SetSizer(ps)
                 for child in tab.children:
                     self.add_child(page, ps, child, grow=True)
-                if start is None or added < start:
-                    nb.AddPage(page, title)
-                else:
-                    pending.append((page, title))
-                added += 1
-            nb._qbx_pending = pending
-            self.register_id(node, nb)
-            onchange = self.handler(node, 'ONCHANGE')
-            if onchange is not None:
-                try:
-                    bname = self.bind_name(node)
-                except QBXError:
-                    bname = None
-                def on_page_changed(event, nb=nb, bname=bname,
-                                    onchange=onchange):
-                    if bname:
-                        self.set_module_var(bname, nb.GetSelection())
-                    onchange(event)
-                nb.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, on_page_changed)
+                nb.AddPage(page, title)
             sizer.Add(nb, 1 if grow else 0, wx.EXPAND | wx.ALL, border)
         elif k == 'SPLITTER':
             sp = wx.SplitterWindow(parent, style=wx.SP_LIVE_UPDATE)
@@ -1049,12 +901,6 @@ class _Builder:
                 return
             ctrl, prop, expand = built
             self.theme_widget(node, ctrl)
-            en = self.attr(node, 'ENABLED')
-            if en is not None and not truthy(en):
-                ctrl.Enable(False)
-            hd = self.attr(node, 'HIDDEN')
-            if hd is not None and truthy(hd):
-                ctrl.Hide()
             ex = self.attr(node, 'EXPAND')
             if ex is not None and truthy(ex):
                 expand = True
@@ -1460,9 +1306,6 @@ class _Builder:
                     lc.SetFocus()
                 except Exception:
                     pass
-                # schedule a late re-assert so native click processing
-                # and handler-triggered rebuilds cannot steal focus
-                wx.CallAfter(lc.SetFocus)
 
             lc.Bind(wx.EVT_LIST_ITEM_SELECTED, on_select)
             lc.Bind(wx.EVT_LIST_ITEM_DESELECTED, on_select)
@@ -1509,11 +1352,6 @@ class _Builder:
                         if first == keep:
                             lc.Select(i)
                             break
-                if lc.GetItemCount():
-                    i = lc.GetFirstSelected()
-                    lc.SetItemState(i if i != -1 else 0,
-                                    wx.LIST_STATE_FOCUSED,
-                                    wx.LIST_STATE_FOCUSED)
             self.refreshers.append(refresh)
             refresh()
             lc.SetMinSize(lc.FromDIP(wx.Size(260, 120)))
