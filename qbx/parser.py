@@ -1,4 +1,6 @@
 """QBX parser: builds a generic Node tree from tokens."""
+import os
+
 from .runtime import QBXError
 from .lexer import tokenize
 
@@ -114,12 +116,48 @@ class Parser:
                 break
             if t.kind == 'NAME' and t.value.upper() in stops:
                 break
+            if t.kind == 'NAME' and t.value.upper() == 'INCLUDE':
+                self.advance()
+                stmts.extend(self.parse_include(stops))
+                continue
             if t.kind in ('NEWLINE', 'COLON'):
                 self.advance()
                 continue
             stmts.append(self.parse_statement())
             while self.peek().kind in ('NEWLINE', 'COLON'):
                 self.advance()
+        return stmts
+
+    def parse_include(self, stops):
+        tok = self.expect(kind='STRING')
+        path = tok.value
+        base = os.path.dirname(os.path.abspath(self.filename)) \
+            if self.filename else os.getcwd()
+        full = path if os.path.isabs(path) else \
+            os.path.normpath(os.path.join(base, path))
+        key = os.path.abspath(full)
+        stack = getattr(self, '_include_stack', None)
+        if stack is None:
+            stack = self._include_stack = set()
+        if key in stack:
+            raise QBXError('ImportError',
+                           "Circular INCLUDE: %s" % path,
+                           tok.line, tok.col, self.filename)
+        if not os.path.exists(full):
+            raise QBXError('ImportError', "INCLUDE file not found: %s" % path,
+                           tok.line, tok.col, self.filename)
+        save_toks, save_i, save_fn = self.toks, self.i, self.filename
+        stack.add(key)
+        try:
+            with open(full, 'r', encoding='utf-8') as f:
+                src = f.read()
+            self.toks = tokenize(src, full)
+            self.i = 0
+            self.filename = full
+            stmts = self.parse_block(stops)
+        finally:
+            stack.discard(key)
+            self.toks, self.i, self.filename = save_toks, save_i, save_fn
         return stmts
 
     # ---- statements ------------------------------------------------------
