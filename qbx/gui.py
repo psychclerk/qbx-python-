@@ -1653,7 +1653,10 @@ class _Builder:
         lc.Bind(wx.EVT_LIST_ITEM_SELECTED, on_select)
         lc.Bind(wx.EVT_LIST_ITEM_DESELECTED, on_select)
 
-        def refresh(lc=lc, name=name, builder=builder, selidx_var=selidx_var):
+        last_cols = ['']
+
+        def refresh(lc=lc, name=name, builder=builder, selidx_var=selidx_var,
+                    last_cols=last_cols):
             v = builder.get_var(name, None)
             rows = v.items if isinstance(v, QList) else []
             rows = [r for r in rows]
@@ -1661,8 +1664,12 @@ class _Builder:
             cols = []
             if rows and isinstance(rows[0], QDict):
                 cols = list(rows[0].data.keys())
+                last_cols[:] = list(cols)
             elif rows and isinstance(rows[0], dict):
                 cols = list(rows[0].keys())
+                last_cols[:] = list(cols)
+            elif last_cols and last_cols[0]:
+                cols = list(last_cols)
             lc.ClearAll()
             for ci, c in enumerate(cols):
                 lc.InsertColumn(ci, str(c))

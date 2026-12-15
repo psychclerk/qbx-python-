@@ -21,6 +21,7 @@ DIM theme_color AS STRING = "#4472C4"
 DIM image_path AS STRING = SYSTEM.APPDIR() + "/demo_image.png"
 DIM team AS LIST = []
 DIM team_table AS LIST = []
+DIM sales_chart AS DICT = {"type": "bar", "title": "Sales by quarter", "labels": ["Q1", "Q2", "Q3", "Q4"], "values": [12, 19, 8, 23]}
 DIM selected_row AS DICT = NULL
 DIM org_tree AS DICT = {"Company": {"Engineering": {"IDE": "QBX IDE", "Runtime": "Interpreter"}, "Sales": {"West": 12, "East": 8}}}
 DIM code AS STRING = "DIM name AS STRING = \"World\"\nPRINT \"Hello \" + name\n"
@@ -28,6 +29,14 @@ DIM selected_node AS STRING = ""
 DIM web_url AS STRING = "https://example.com"
 DIM doc_html AS STRING = "<h2>HTML view</h2><p>Raw <b>HTML</b> rendered by HTMLVIEW.</p><p>Set the URL box on the left and the WEBVIEW follows.</p>"
 DIM md_text AS STRING = "# QBX Markdown\n\nThis editor renders **bold**, *italic* and `code` live.\n\n- Lists work\n- So do [links](https://example.com)\n\n## Headings\n\nWrite on the left, read on the right.\n"
+
+' demo data so the Data and Chart tabs show content on startup
+team.ADD("Asha Patel (UI)")
+team.ADD("Bilal Khan (DB)")
+team.ADD("Cara Diaz (GUI)")
+team_table.ADD({"name": "Asha Patel", "age": 30, "dept": "Runtime", "level": 70})
+team_table.ADD({"name": "Bilal Khan", "age": 45, "dept": "CLI", "level": 85})
+team_table.ADD({"name": "Cara Diaz", "age": 27, "dept": "GUI", "level": 60})
 
 WINDOW Main
     TITLE "QBX GUI Elements Demo"
