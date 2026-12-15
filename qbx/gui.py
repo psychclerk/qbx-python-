@@ -1295,12 +1295,31 @@ class _Builder:
         if k == 'LISTVIEW':
             name = self.bind_name(node)
             lb = wx.ListBox(parent)
+            sel_e = node.attrs.get('SEL')
+            sel_var = sel_e.name if (sel_e is not None and
+                                     sel_e.kind == 'Var') else None
+            onchange = self.handler(node, 'ONCHANGE')
             builder = self
 
-            def refresh(lb=lb, name=name, builder=builder):
+            def on_select(event, lb=lb, builder=builder, sel_var=sel_var,
+                          onchange=onchange):
+                if sel_var:
+                    builder.set_module_var(sel_var,
+                                           lb.GetStringSelection() or '')
+                if onchange:
+                    onchange(event)
+
+            lb.Bind(wx.EVT_LISTBOX, on_select)
+
+            def refresh(lb=lb, name=name, builder=builder, sel_var=sel_var):
                 v = builder.get_var(name, None)
-                items = v.items if isinstance(v, QList) else []
-                lb.Set([builder.disp(x) for x in items])
+                items = [builder.disp(x) for x in
+                         (v.items if isinstance(v, QList) else [])]
+                lb.Set(items)
+                if sel_var:
+                    cur = str(builder.get_var(sel_var, '') or '')
+                    if cur and cur in items:
+                        lb.SetSelection(items.index(cur))
             self.refreshers.append(refresh)
             refresh()
             lb.SetMinSize(lb.FromDIP(wx.Size(220, 120)))

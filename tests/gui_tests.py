@@ -1201,6 +1201,49 @@ def test_themes():
             check('chrome: statusbar themed', getattr(sb2, 'bg', None) is not None)
 
 
+LISTVIEW_SEL_SRC = """
+DIM items AS LIST = ["one", "two", "three"]
+DIM picked AS STRING = ""
+DIM hits AS INT = 0
+
+SUB COUNT_HIT()
+    hits = hits + 1
+END SUB
+
+WINDOW Main
+    TITLE "Listview Sel"
+    LAYOUT VERTICAL
+        LISTVIEW items
+            SEL picked
+            ONCHANGE COUNT_HIT()
+        END LISTVIEW
+    END LAYOUT
+END WINDOW
+"""
+
+
+def test_listview_sel_and_onchange():
+    interp = run_prog(LISTVIEW_SEL_SRC)
+    b = gui.ALL_BUILDERS[-1]
+    lst = all_of(b.frames[0], wx.ListBox)[0]
+
+    lst.SetSelection(1)
+    lst.fire(wx.EVT_LISTBOX)
+    got = interp.get_var('picked', interp.env, _N)
+    check('listview SEL receives text', got == 'two')
+
+    lst.SetSelection(2)
+    lst.fire(wx.EVT_LISTBOX)
+    got = interp.get_var('picked', interp.env, _N)
+    check('listview SEL updates', got == 'three')
+    check('listview ONCHANGE fires', interp.get_var('hits', interp.env, _N) == 2)
+
+    interp.set_var('items', QList(['alpha', 'beta']), interp.env, _N)
+    b.refresh_all()
+    check('listview refreshes items', lst.GetItems() == ['alpha', 'beta'])
+    check('listview stale selection cleared', lst.GetStringSelection() in ('', None, 'beta'))
+
+
 def main():
     global _last_builder
     orig = gui._Builder.__init__
@@ -1218,6 +1261,7 @@ def main():
                test_grow_to_stretchy_content,
                test_tableview_sel_without_selindex,
                test_themes,
+               test_listview_sel_and_onchange,
                test_exit_when_no_visible_frames,
                test_exit_tolerates_dead_windows,
                test_exit_waits_for_last_visible):

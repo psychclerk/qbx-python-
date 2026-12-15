@@ -133,12 +133,12 @@ WINDOW IDE
                         ONCHANGE UPDATE_FUNCS()
                         PLACEHOLDER "type to filter"
                     END TEXTBOX
-                    LISTBOX func_list
+                    LISTVIEW func_items
                         LABEL "Functions"
-                        ITEMS func_items
+                        SEL func_list
                         EXPAND TRUE
                         ONCHANGE NAV_TO()
-                    END LISTBOX
+                    END LISTVIEW
                 END LAYOUT
             END PANEL
         END SPLITTER
