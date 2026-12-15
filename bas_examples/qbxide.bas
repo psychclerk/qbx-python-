@@ -1,10 +1,10 @@
 ' qbxide.bas — the QBX IDE, written in QBX itself.
-' A code editor with syntax highlighting (CODEEDITOR), a console pane,
-' and Run/Open/Save — using SYSTEM.RUN + SYSTEM.CAPTURE to execute code
-' in a child interpreter.  Run it with:  python -m qbx bas_examples/qbxide.bas
+' A code editor with syntax highlighting (CODEEDITOR), a function navigator,
+' and Run/Open/Save. Run it from a terminal:
+'     python -m qbx bas_examples/qbxide.bas
+' Program output and errors from the Run button go to that terminal.
 
 DIM code AS STRING = "DIM name AS STRING = \"World\"\n\nFOR i = 1 TO 3\n    PRINT \"Hello {{name}} \" + i\nNEXT\n\nPRINT \"Done\"\n"
-DIM console_text AS STRING = "QBX IDE ready.\n"
 DIM status AS STRING = "untitled.bas"
 DIM current_file AS STRING = ""
 DIM func_search AS STRING = ""
@@ -12,7 +12,6 @@ DIM func_list AS STRING = ""
 DIM func_items AS LIST = []
 DIM func_lines AS DICT = {}
 DIM code_line AS INT = 0
-DIM console_on AS BOOL = TRUE
 DIM nav_on AS BOOL = TRUE
 DIM editor_font AS STRING = ""
 
@@ -65,9 +64,6 @@ WINDOW IDE
                 ONCLICK DO_FONT()
             END MENUITEM
             MENUITEM "-"
-            MENUITEM "Toggle Console"
-                ONCLICK TOGGLE_CONSOLE()
-            END MENUITEM
             MENUITEM "Toggle Function Nav"
                 ONCLICK TOGGLE_NAV()
             END MENUITEM
@@ -134,21 +130,6 @@ WINDOW IDE
                 END LAYOUT
             END PANEL
         END SPLITTER
-        PANEL
-            ID "console"
-            FLEX 2
-            LAYOUT VERTICAL
-                ROW
-                    BUTTON "Clear"
-                        ONCLICK DO_CLEAR()
-                    END BUTTON
-                END ROW
-                TEXTAREA console_text
-                    LABEL "Console"
-                    EXPAND TRUE
-                END TEXTAREA
-            END LAYOUT
-        END PANEL
     END LAYOUT
 END WINDOW
 
@@ -158,7 +139,6 @@ SUB DO_NEW()
     code = ""
     current_file = ""
     status = "untitled.bas"
-    console_text = console_text + "\n[new buffer]\n"
     UPDATE_FUNCS()
 END SUB
 
@@ -172,10 +152,9 @@ SUB DO_OPEN()
         code = FILE.READ(f)
         current_file = f
         status = f
-        console_text = console_text + "\n[opened " + f + "]\n"
         UPDATE_FUNCS()
     CATCH e
-        console_text = console_text + "\nERROR: " + e + "\n"
+        PRINT "ERROR: cannot open " + f + ": " + e
         GUI.ALERT("Cannot open file: " + e)
     END TRY
 END SUB
@@ -190,9 +169,8 @@ SUB DO_SAVE()
         FILE.WRITE(f, code)
         current_file = f
         status = f
-        console_text = console_text + "\n[saved " + f + "]\n"
     CATCH e
-        console_text = console_text + "\nERROR: " + e + "\n"
+        PRINT "ERROR: cannot save " + f + ": " + e
         GUI.ALERT("Cannot save file: " + e)
     END TRY
 END SUB
@@ -200,33 +178,21 @@ END SUB
 ' ---- Run ---------------------------------------------------------------
 
 SUB DO_RUN()
-    console_text = console_text + "\n---- run ----\n"
-    SYSTEM.CAPTURE("ON")
-    DIM failed AS BOOL = FALSE
-    DIM err_text AS STRING = ""
     DIM target AS STRING = current_file
     IF target = "" THEN
         target = "<buffer>"
     END IF
+    status = "running " + target + "..."
+    PRINT "---- run " + target + " ----"
     TRY
         SYSTEM.RUN(code, target)
     CATCH e
-        failed = TRUE
-        err_text = e
+        PRINT "ERROR: " + e
+        status = "error running " + target
+        RETURN
     END TRY
-    DIM out AS STRING = SYSTEM.CAPTURE("OFF")
-    console_text = console_text + out
-    IF failed THEN
-        console_text = console_text + "ERROR: " + err_text + "\n"
-    ELSE
-        console_text = console_text + "---- done ----\n"
-    END IF
-    status = "ran " + status
-END SUB
-
-SUB DO_CLEAR()
-    console_text = ""
-    status = "console cleared"
+    PRINT "---- done ----"
+    status = "ran " + target
 END SUB
 
 ' ---- Edit operations ---------------------------------------------------
@@ -268,17 +234,6 @@ SUB DO_FONT()
     DIM parts AS LIST = SPLIT(picked, "|")
     GUI.SETFONT(parts[0], TOINT(parts[1]))
     status = "font: " + parts[0] + " " + parts[1]
-END SUB
-
-SUB TOGGLE_CONSOLE()
-    console_on = NOT console_on
-    IF console_on THEN
-        GUI.SHOW("console")
-        status = "console shown"
-    ELSE
-        GUI.HIDE("console")
-        status = "console hidden"
-    END IF
 END SUB
 
 SUB TOGGLE_NAV()

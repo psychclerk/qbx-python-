@@ -1,5 +1,6 @@
-"""Run every example through the IDE's execution path: SYSTEM.RUN inside
-SYSTEM.CAPTURE, with TRY/CATCH — exactly what qbxide.bas's DO_RUN does."""
+"""Run every example through the IDE's execution path: SYSTEM.RUN in
+TRY/CATCH with errors printed via PRINT — exactly what qbxide.bas's
+DO_RUN does (output and errors go to the process console)."""
 import io
 import os
 import sys
@@ -27,13 +28,13 @@ EXPECT = {
 
 
 def wrapper(example_path):
-    return ('SYSTEM.CAPTURE("ON")\n'
+    return ('PRINT "---- run ----"\n'
             'TRY\n'
             '    SYSTEM.RUN(FILE.READ("%s"))\n'
             'CATCH e\n'
-            '    PRINT "RUNERR: " + e\n'
+            '    PRINT "ERROR: " + e\n'
             'END TRY\n'
-            'PRINT SYSTEM.CAPTURE("OFF")\n' % example_path.replace('\\', '/'))
+            'PRINT "---- done ----"\n' % example_path.replace('\\', '/'))
 
 
 def main():
