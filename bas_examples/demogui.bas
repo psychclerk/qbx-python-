@@ -344,7 +344,7 @@ END SUB
 
 SUB ASK_INPUT()
     DIM answer AS STRING = GUI.INPUT("What is your name?", full_name)
-    IF answer != "" THEN
+    IF answer != "" AND answer != NULL THEN
         full_name = answer
         status = "Input dialog returned: " + answer
     END IF
@@ -352,7 +352,7 @@ END SUB
 
 SUB PICK_FILE()
     DIM f AS STRING = GUI.FILEOPEN("Choose a file", "All files (*.*)|*.*", document)
-    IF f != "" THEN
+    IF f != "" AND f != NULL THEN
         document = f
         status = "Selected file: " + f
     ELSE
@@ -362,7 +362,7 @@ END SUB
 
 SUB SAVE_FILE()
     DIM f AS STRING = GUI.FILESAVE("Save report as", "QBX files (*.bas)|*.bas|All files (*.*)|*.*", "report.bas")
-    IF f != "" THEN
+    IF f != "" AND f != NULL THEN
         FILE.WRITE(f, "QBX report " + DATE.NOW() + "\n")
         status = "Saved " + f
     ELSE
@@ -372,7 +372,7 @@ END SUB
 
 SUB PICK_FOLDER()
     DIM d AS STRING = GUI.FOLDERSEL("Choose working folder", folder)
-    IF d != "" THEN
+    IF d != "" AND d != NULL THEN
         folder = d
         status = "Folder: " + d
     ELSE

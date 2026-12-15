@@ -144,7 +144,7 @@ END SUB
 
 SUB DO_OPEN()
     DIM f AS STRING = GUI.FILEOPEN("Open QBX file", "QBX files (*.bas)|*.bas|All files (*.*)|*.*", current_file)
-    IF f = "" THEN
+    IF f = "" OR f = NULL THEN
         status = "Open cancelled"
         RETURN
     END IF
@@ -161,7 +161,7 @@ END SUB
 
 SUB DO_SAVE()
     DIM f AS STRING = GUI.FILESAVE("Save QBX file", "QBX files (*.bas)|*.bas|All files (*.*)|*.*", current_file)
-    IF f = "" THEN
+    IF f = "" OR f = NULL THEN
         status = "Save cancelled"
         RETURN
     END IF
@@ -179,7 +179,7 @@ END SUB
 
 SUB DO_RUN()
     DIM target AS STRING = current_file
-    IF target = "" THEN
+    IF target = "" OR target = NULL THEN
         target = "<buffer>"
     END IF
     status = "running " + target + "..."
