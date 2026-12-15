@@ -148,6 +148,15 @@ if wx is not None:
             dlg.Destroy()
             return val if r == wx.ID_OK else None
 
+        def addtab(self, wid, title=''):
+            nb = self.b.widgets_by_id.get(str(wid).upper())
+            if nb is None or not getattr(nb, '_qbx_pending', None):
+                return -1
+            page, dtitle = nb._qbx_pending.pop(0)
+            nb.AddPage(page, str(title) if title else str(dtitle))
+            nb.SetSelection(nb.GetPageCount() - 1)
+            return nb.GetPageCount() - 1
+
         def showdialog(self, name):
             return self.b.show_dialog(str(name))
 
@@ -811,6 +820,13 @@ class _Builder:
             sizer.Add(gs, 1 if grow else 0, wx.EXPAND | wx.ALL, border)
         elif k == 'TABCONTROL':
             nb = wx.Notebook(parent)
+            pending = []
+            start = self.attr(node, 'STARTOPEN')
+            try:
+                start = int(start) if start is not None else None
+            except (TypeError, ValueError):
+                start = None
+            added = 0
             for tab in node.children:
                 if tab.gkind != 'TAB':
                     continue
@@ -821,7 +837,12 @@ class _Builder:
                 page.SetSizer(ps)
                 for child in tab.children:
                     self.add_child(page, ps, child, grow=True)
-                nb.AddPage(page, title)
+                if start is None or added < start:
+                    nb.AddPage(page, title)
+                else:
+                    pending.append((page, title))
+                added += 1
+            nb._qbx_pending = pending
             onchange = self.handler(node, 'ONCHANGE')
             if onchange is not None:
                 try:

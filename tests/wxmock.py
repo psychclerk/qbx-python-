@@ -1122,7 +1122,8 @@ def install():
               'EVT_LIST_ITEM_DESELECTED', 'EVT_TREE_SEL_CHANGED',
               'EVT_FILEPICKER_CHANGED', 'EVT_DIRPICKER_CHANGED',
               'EVT_COLOURPICKER_CHANGED', 'EVT_PAINT', 'EVT_SIZE',
-              'EVT_SPLITTER_SASH_POS_CHANGED', 'EVT_DESTROY'):
+              'EVT_SPLITTER_SASH_POS_CHANGED', 'EVT_NOTEBOOK_PAGE_CHANGED',
+              'EVT_DESTROY'):
         setattr(wx, e, MockEvent(e))
 
     # constants

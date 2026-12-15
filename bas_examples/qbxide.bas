@@ -125,6 +125,8 @@ WINDOW IDE
             SASHPOS 784
             FLEX 3
             TABCONTROL docs
+                ID "docs"
+                STARTOPEN 1
                 ONCHANGE UPDATE_FUNCS()
                 TAB "1: untitled.bas"
                     CODEEDITOR buf1
@@ -288,6 +290,7 @@ END SUB
 ' ---- File operations ---------------------------------------------------
 
 SUB DO_NEW()
+    GUI.ADDTAB("docs", "untitled")
     SET_ACTIVE("")
     current_file = ""
     status = "untitled.bas"
@@ -300,6 +303,7 @@ SUB DO_OPEN()
         status = "Open cancelled"
         RETURN
     END IF
+    GUI.ADDTAB("docs", f)
     TRY
         SET_ACTIVE(FILE.READ(f))
         current_file = f
