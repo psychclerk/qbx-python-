@@ -15,7 +15,9 @@ GLOBAL T_GROUP AS STRING = "init"
 SUB BEGIN_GROUP(g AS STRING)
     GLOBAL T_GROUP
     T_GROUP = g
+    COLOR "CYAN"
     PRINT "== " + g
+    COLOR
 END SUB
 
 SUB OK(name AS STRING, cond AS BOOL)
@@ -25,7 +27,9 @@ SUB OK(name AS STRING, cond AS BOOL)
         T_PASS = T_PASS + 1
     ELSE
         T_FAIL = T_FAIL + 1
+        COLOR "BRIGHT_RED"
         PRINT "FAIL [" + T_GROUP + "] " + name
+        COLOR
     END IF
 END SUB
 
@@ -1406,12 +1410,20 @@ OK("COLOR out of range caught", INSTR(col_err2, "0-15") > 0)
 
 ' ===================================================================== summary
 PRINT ""
+COLOR "WHITE"
 PRINT "================================="
+COLOR
 PRINT "TOTAL: " + T_TOTAL
+COLOR "BRIGHT_GREEN"
 PRINT "PASSED: " + T_PASS
-PRINT "FAILED: " + T_FAIL
+COLOR
 IF T_FAIL = 0 THEN
+    COLOR "BRIGHT_GREEN"
     PRINT "ALL TESTS PASSED"
+    COLOR
 ELSE
+    COLOR "BRIGHT_RED"
+    PRINT "FAILED: " + T_FAIL
     PRINT "SOME TESTS FAILED"
+    COLOR
 END IF
