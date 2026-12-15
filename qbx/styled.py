@@ -27,7 +27,13 @@ def configure_qbx_stc(ctrl, readonly=False):
     ctrl.StyleSetSpec(STYLE_KEYWORD, 'fore:#000080,bold,face:%s,size:%d' % (face, size))
     ctrl.StyleSetSpec(STYLE_OPERATOR, 'fore:#444444,face:%s,size:%d' % (face, size))
     ctrl.SetTabWidth(4)
-    ctrl.SetIndentationGuides(stc.SC_IV_LOOKBOTH)
+    guides = getattr(stc, 'STC_INDENTGUID_LOOKBOTH',
+                     getattr(stc, 'SC_IV_LOOKBOTH', None))
+    if guides is not None:
+        try:
+            ctrl.SetIndentationGuides(guides)
+        except Exception:
+            pass
     ctrl.SetMarginType(1, stc.STC_MARGIN_NUMBER)
     ctrl.SetMarginWidth(1, ctrl.FromDIP(44))
     ctrl.SetMarginWidth(0, 0)
