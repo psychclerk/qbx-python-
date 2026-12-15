@@ -11,6 +11,7 @@ DIM current_file AS STRING = ""
 WINDOW IDE
     TITLE "QBX IDE"
     SIZE 980, 680
+    STATUSBAR status
 
     MENUBAR
         MENU "File"
@@ -57,28 +58,21 @@ WINDOW IDE
 
     LAYOUT VERTICAL
         SPLITTER HORIZONTAL
+            SASHPOS 400
             CODEEDITOR code
                 LABEL "Source"
+                EXPAND TRUE
             END CODEEDITOR
-            LAYOUT VERTICAL
+            TEXTAREA console_text
                 LABEL "Console"
-                TEXTAREA console_text
-                    EXPAND TRUE
-                END TEXTAREA
-            END LAYOUT
+                EXPAND TRUE
+            END TEXTAREA
         END SPLITTER
         ROW
-            BUTTON "Run (console below)"
-                ONCLICK DO_RUN()
-            END BUTTON
             BUTTON "Clear Console"
                 ONCLICK DO_CLEAR()
             END BUTTON
-            BUTTON "New"
-                ONCLICK DO_NEW()
-            END BUTTON
         END ROW
-        LABEL status
     END LAYOUT
 END WINDOW
 

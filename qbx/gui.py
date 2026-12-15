@@ -322,6 +322,15 @@ class _Builder:
                 event.Skip()
 
         frame.Bind(wx.EVT_CLOSE, on_close)
+        status_var = self.attr(node, 'STATUSBAR')
+        if status_var:
+            sb = frame.CreateStatusBar()
+            builder = self
+
+            def refresh(sb=sb, name=str(status_var), builder=builder):
+                sb.SetStatusText(builder.disp(builder.get_var(name, '')))
+            self.refreshers.append(refresh)
+            refresh()
         sizer.SetSizeHints(frame)
         frame.SetClientSize(frame.FromDIP(wx.Size(w, h)))
         if show:
@@ -435,6 +444,9 @@ class _Builder:
                     sp.SplitHorizontally(p1, p2)
                 else:
                     sp.SplitVertically(p1, p2)
+                sash = self.attr(node, 'SASHPOS')
+                if sash:
+                    sp.SetSashPosition(self.dip(sp, int(sash)))
             else:
                 sp.Initialize(p1)
             sizer.Add(sp, 1 if grow else 0, wx.EXPAND | wx.ALL, border)
