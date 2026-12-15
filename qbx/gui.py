@@ -822,6 +822,18 @@ class _Builder:
                 for child in tab.children:
                     self.add_child(page, ps, child, grow=True)
                 nb.AddPage(page, title)
+            onchange = self.handler(node, 'ONCHANGE')
+            if onchange is not None:
+                try:
+                    bname = self.bind_name(node)
+                except QBXError:
+                    bname = None
+                def on_page_changed(event, nb=nb, bname=bname,
+                                    onchange=onchange):
+                    if bname:
+                        self.set_module_var(bname, nb.GetSelection())
+                    onchange(event)
+                nb.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, on_page_changed)
             sizer.Add(nb, 1 if grow else 0, wx.EXPAND | wx.ALL, border)
         elif k == 'SPLITTER':
             sp = wx.SplitterWindow(parent, style=wx.SP_LIVE_UPDATE)

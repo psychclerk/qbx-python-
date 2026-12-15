@@ -1,18 +1,25 @@
 ' qbxide.bas — the QBX IDE, written in QBX itself.
-' A code editor with syntax highlighting (CODEEDITOR), a function navigator,
-' and Run/Open/Save. Run it from a terminal:
+' A tabbed code editor: six buffers, each in its own tab, with a function
+' navigator that repopulates automatically when you switch tabs.
+' Run it from a terminal:
 '     python -m qbx bas_examples/qbxide.bas
-' Program output and errors from the Run button go to that terminal.
 
-DIM code AS STRING = "DIM name AS STRING = \"World\"\n\nFOR i = 1 TO 3\n    PRINT \"Hello \" + name + \" \" + i\nNEXT\n\nPRINT \"Done\"\n"
 DIM status AS STRING = "untitled.bas"
 DIM current_file AS STRING = ""
-DIM func_search AS STRING = ""
+DIM docs AS INT = 0
+DIM nav_on AS BOOL = TRUE
+DIM code_line AS INT = 0
 DIM func_list AS DICT = NULL
 DIM func_items AS LIST = []
-DIM code_line AS INT = 0
-DIM nav_on AS BOOL = TRUE
+DIM func_search AS STRING = ""
 DIM editor_font AS STRING = ""
+
+DIM buf1 AS STRING = "' Tab 1 demo\nFOR i = 1 TO 3\n    PRINT \"Hello \" + i\nNEXT\nPRINT \"Done\"\n"
+DIM buf2 AS STRING = ""
+DIM buf3 AS STRING = ""
+DIM buf4 AS STRING = ""
+DIM buf5 AS STRING = ""
+DIM buf6 AS STRING = ""
 
 WINDOW IDE
     TITLE "QBX IDE"
@@ -117,12 +124,57 @@ WINDOW IDE
         SPLITTER VERTICAL
             SASHPOS 784
             FLEX 3
-            CODEEDITOR code
-                LABEL "Source"
-                LINEVAR code_line
-                EXPAND TRUE
+            TABCONTROL docs
                 ONCHANGE UPDATE_FUNCS()
-            END CODEEDITOR
+                TAB "1: untitled.bas"
+                    CODEEDITOR buf1
+                        LABEL "Source"
+                        LINEVAR code_line
+                        EXPAND TRUE
+                        ONCHANGE TAB_SYNC()
+                    END CODEEDITOR
+                END TAB
+                TAB "2: untitled.bas"
+                    CODEEDITOR buf2
+                        LABEL "Source"
+                        LINEVAR code_line
+                        EXPAND TRUE
+                        ONCHANGE TAB_SYNC()
+                    END CODEEDITOR
+                END TAB
+                TAB "3: untitled.bas"
+                    CODEEDITOR buf3
+                        LABEL "Source"
+                        LINEVAR code_line
+                        EXPAND TRUE
+                        ONCHANGE TAB_SYNC()
+                    END CODEEDITOR
+                END TAB
+                TAB "4: untitled.bas"
+                    CODEEDITOR buf4
+                        LABEL "Source"
+                        LINEVAR code_line
+                        EXPAND TRUE
+                        ONCHANGE TAB_SYNC()
+                    END CODEEDITOR
+                END TAB
+                TAB "5: untitled.bas"
+                    CODEEDITOR buf5
+                        LABEL "Source"
+                        LINEVAR code_line
+                        EXPAND TRUE
+                        ONCHANGE TAB_SYNC()
+                    END CODEEDITOR
+                END TAB
+                TAB "6: untitled.bas"
+                    CODEEDITOR buf6
+                        LABEL "Source"
+                        LINEVAR code_line
+                        EXPAND TRUE
+                        ONCHANGE TAB_SYNC()
+                    END CODEEDITOR
+                END TAB
+            END TABCONTROL
             PANEL
                 ID "nav"
                 LAYOUT VERTICAL
@@ -146,10 +198,97 @@ WINDOW IDE
     END LAYOUT
 END WINDOW
 
-' ---- File operations -------------------------------------------------
+' ---- Buffer helpers ----------------------------------------------------
+
+FUNCTION ACTIVE_TEXT() AS STRING
+    IF docs = 0 THEN
+        RETURN buf1
+    ELSEIF docs = 1 THEN
+        RETURN buf2
+    ELSEIF docs = 2 THEN
+        RETURN buf3
+    ELSEIF docs = 3 THEN
+        RETURN buf4
+    ELSEIF docs = 4 THEN
+        RETURN buf5
+    ELSEIF docs = 5 THEN
+        RETURN buf6
+    END IF
+    RETURN ""
+END FUNCTION
+
+SUB SET_ACTIVE(t AS STRING)
+    IF docs = 0 THEN
+        buf1 = t
+    ELSEIF docs = 1 THEN
+        buf2 = t
+    ELSEIF docs = 2 THEN
+        buf3 = t
+    ELSEIF docs = 3 THEN
+        buf4 = t
+    ELSEIF docs = 4 THEN
+        buf5 = t
+    ELSEIF docs = 5 THEN
+        buf6 = t
+    END IF
+END SUB
+
+' ---- Function navigator ------------------------------------------------
+
+SUB TAB_SYNC()
+    UPDATE_FUNCS()
+END SUB
+
+SUB EXTRACT_NAME(u AS STRING, keyword AS STRING) AS STRING
+    DIM rest AS STRING = MID(u, LEN(keyword) + 2)
+    DIM p AS INT = INSTR(rest, "(")
+    IF p > 0 THEN
+        rest = LEFT(rest, p - 1)
+    END IF
+    RETURN TRIM(rest)
+END SUB
+
+SUB UPDATE_FUNCS()
+    func_items = []
+    DIM lines AS LIST = SPLIT(ACTIVE_TEXT(), "\n")
+    DIM n AS INT = 1
+    DIM filter AS STRING = UPPER(func_search)
+    FOR EACH ln IN lines
+        DIM u AS STRING = UPPER(TRIM(ln))
+        DIM nm AS STRING = ""
+        DIM nkind AS STRING = ""
+        IF STARTSWITH(u, "FUNCTION ") THEN
+            nm = EXTRACT_NAME(u, "FUNCTION")
+            nkind = "FUNCTION"
+        ELSEIF STARTSWITH(u, "SUB ") THEN
+            nm = EXTRACT_NAME(u, "SUB")
+            nkind = "SUB"
+        ELSEIF STARTSWITH(u, "CLASS ") THEN
+            nm = EXTRACT_NAME(u, "CLASS")
+            nkind = "CLASS"
+        END IF
+        IF nm != "" THEN
+            IF filter = "" OR CONTAINS(UPPER(nm), filter) THEN
+                DIM row AS DICT = {"name": nm, "kind": nkind, "line": n}
+                func_items.ADD(row)
+            END IF
+        END IF
+        n = n + 1
+    NEXT
+END SUB
+
+SUB NAV_TO()
+    IF func_list = NULL THEN
+        RETURN
+    END IF
+    code_line = func_list.line
+    status = "Jumped to " + func_list.name
+END SUB
+
+' ---- File operations ---------------------------------------------------
 
 SUB DO_NEW()
-    code = ""
+    SET_ACTIVE("")
     current_file = ""
     status = "untitled.bas"
     UPDATE_FUNCS()
@@ -162,13 +301,12 @@ SUB DO_OPEN()
         RETURN
     END IF
     TRY
-        code = FILE.READ(f)
+        SET_ACTIVE(FILE.READ(f))
         current_file = f
         status = f
         UPDATE_FUNCS()
     CATCH e
         PRINT "ERROR: cannot open " + f + ": " + e
-        GUI.ALERT("Cannot open file: " + e)
     END TRY
 END SUB
 
@@ -179,16 +317,13 @@ SUB DO_SAVE()
         RETURN
     END IF
     TRY
-        FILE.WRITE(f, code)
+        FILE.WRITE(f, ACTIVE_TEXT())
         current_file = f
         status = f
     CATCH e
         PRINT "ERROR: cannot save " + f + ": " + e
-        GUI.ALERT("Cannot save file: " + e)
     END TRY
 END SUB
-
-' ---- Run ---------------------------------------------------------------
 
 SUB DO_RELOAD()
     IF current_file = "" OR current_file = NULL THEN
@@ -196,7 +331,7 @@ SUB DO_RELOAD()
         RETURN
     END IF
     TRY
-        code = FILE.READ(current_file)
+        SET_ACTIVE(FILE.READ(current_file))
         UPDATE_FUNCS()
         status = "reloaded " + current_file
     CATCH e
@@ -205,6 +340,8 @@ SUB DO_RELOAD()
     END TRY
 END SUB
 
+' ---- Run ---------------------------------------------------------------
+
 SUB DO_RUN()
     DIM target AS STRING = current_file
     IF target = "" OR target = NULL THEN
@@ -212,28 +349,10 @@ SUB DO_RUN()
     END IF
     status = "running " + target + "..."
     PRINT "---- run " + target + " ----"
-    IF target != "<buffer>" THEN
-        TRY
-            IF FILE.READ(target) != code THEN
-                PRINT "NOTE: buffer differs from " + target + " (File > Reload from disk)"
-            END IF
-        CATCH e
-            PRINT "NOTE: " + target + " cannot be read (" + e + ")"
-        END TRY
-    END IF
     TRY
-        SYSTEM.RUN(code, target)
+        SYSTEM.RUN(ACTIVE_TEXT(), target)
     CATCH e
         PRINT "ERROR: " + e
-        TRY
-            DIM disk AS STRING = FILE.READ(target)
-            IF disk != code THEN
-                PRINT "NOTE: buffer has " + SPLIT(code, "\n").COUNT + " lines; " + target + " has " + SPLIT(disk, "\n").COUNT + " lines"
-                PRINT ">> Use File > Reload from disk, then Run again"
-            END IF
-        CATCH e2
-            PRINT "NOTE: buffer could not be compared with " + target
-        END TRY
         status = "error running " + target
         RETURN
     END TRY
@@ -282,18 +401,6 @@ SUB DO_FONT()
     status = "font: " + parts[0] + " " + parts[1]
 END SUB
 
-SUB TOGGLE_NAV()
-    nav_on = NOT nav_on
-    IF nav_on THEN
-        GUI.SHOW("nav")
-        UPDATE_FUNCS()
-        status = "function nav shown"
-    ELSE
-        GUI.HIDE("nav")
-        status = "function nav hidden"
-    END IF
-END SUB
-
 SUB THEME_LIGHT()
     GUI.SETTHEME("LIGHT")
     status = "theme: light"
@@ -309,60 +416,24 @@ SUB THEME_QBASIC()
     status = "theme: classic (qbasic)"
 END SUB
 
-' ---- Function navigator ------------------------------------------------
-
-SUB EXTRACT_NAME(u AS STRING, keyword AS STRING) AS STRING
-    DIM rest AS STRING = MID(u, LEN(keyword) + 2)
-    DIM p AS INT = INSTR(rest, "(")
-    IF p > 0 THEN
-        rest = LEFT(rest, p - 1)
+SUB TOGGLE_NAV()
+    nav_on = NOT nav_on
+    IF nav_on THEN
+        GUI.SHOW("nav")
+        UPDATE_FUNCS()
+        status = "function nav shown"
+    ELSE
+        GUI.HIDE("nav")
+        status = "function nav hidden"
     END IF
-    RETURN TRIM(rest)
-END SUB
-
-SUB UPDATE_FUNCS()
-    func_items = []
-    DIM lines AS LIST = SPLIT(code, "\n")
-    DIM n AS INT = 1
-    DIM filter AS STRING = UPPER(func_search)
-    FOR EACH ln IN lines
-        DIM u AS STRING = UPPER(TRIM(ln))
-        DIM nm AS STRING = ""
-        DIM nkind AS STRING = ""
-        IF STARTSWITH(u, "FUNCTION ") THEN
-            nm = EXTRACT_NAME(u, "FUNCTION")
-            nkind = "FUNCTION"
-        ELSEIF STARTSWITH(u, "SUB ") THEN
-            nm = EXTRACT_NAME(u, "SUB")
-            nkind = "SUB"
-        ELSEIF STARTSWITH(u, "CLASS ") THEN
-            nm = EXTRACT_NAME(u, "CLASS")
-            nkind = "CLASS"
-        END IF
-        IF nm != "" THEN
-            IF filter = "" OR CONTAINS(UPPER(nm), filter) THEN
-                DIM row AS DICT = {"name": nm, "kind": nkind, "line": n}
-                func_items.ADD(row)
-            END IF
-        END IF
-        n = n + 1
-    NEXT
-END SUB
-
-SUB NAV_TO()
-    IF func_list = NULL THEN
-        RETURN
-    END IF
-    code_line = func_list.line
-    status = "Jumped to " + func_list.name
 END SUB
 
 SUB DO_EXIT()
     GUI.QUIT()
 END SUB
 
-UPDATE_FUNCS()
-
 SUB DO_ABOUT()
     GUI.ALERT("QBX IDE — written in QBX itself.\nEdit, highlight, run — CODEEDITOR + SYSTEM.RUN.")
 END SUB
+
+UPDATE_FUNCS()
