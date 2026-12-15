@@ -162,6 +162,7 @@ class _Builder:
         self.dialogs = {}
         self.built_dialogs = {}
         self.pending_sashes = []
+        self.parent_listboxes = {}
         self.api = _GuiApi(self)
         interp.gui_api = self.api
         for wdef in interp.windows:
@@ -314,6 +315,7 @@ class _Builder:
                 frame.SetMenuBar(self.build_menubar(frame, child))
             elif child.gkind == 'TOOLBAR':
                 frame.SetToolBar(self.build_toolbar(frame, child))
+        sash_start = len(self.pending_sashes)
         for child in node.children:
             if child.gkind not in ('MENUBAR', 'TOOLBAR'):
                 self.add_child(panel, sizer, child, grow=True)
@@ -345,9 +347,10 @@ class _Builder:
             frame.SendSizeEvent()
             builder = self
 
-            def final_layout(frame=frame, panel=panel, builder=builder):
+            def final_layout(frame=frame, panel=panel, builder=builder,
+                             sash_start=sash_start):
                 builder.refresh_all()
-                for sp, pos in builder.pending_sashes:
+                for sp, pos in builder.pending_sashes[sash_start:]:
                     try:
                         sp.SetSashPosition(pos)
                     except Exception:
@@ -450,6 +453,7 @@ class _Builder:
                 p2.SetSizer(s2)
                 self.add_child(p2, s2, kids[1], grow=True)
                 sp.SetMinimumPaneSize(self.dip(sp, 60))
+                sp.SetSashGravity(1.0)
                 horiz = str(self.eval(node.args[0])).upper() == 'HORIZONTAL' \
                     if node.args else False
                 if horiz:
@@ -702,6 +706,7 @@ class _Builder:
                 if onchange:
                     onchange(event)
             ctrl.Bind(wx.EVT_LISTBOX, write)
+            self.parent_listboxes.setdefault(id(parent), []).append(ctrl)
 
             def refresh(ctrl=ctrl, name=name, items_e=items_e,
                         dynamic=dynamic, seen=seen, builder=self):
@@ -961,7 +966,6 @@ class _Builder:
                     if ln >= 1 and ln != state['last']:
                         state['last'] = ln
                         ctrl.GotoLine(min(ln, ctrl.GetLineCount()) - 1)
-                        ctrl.SetFocus()
             self.refreshers.append(refresh)
             return ctrl, 1, True
         if k == 'TREEVIEW':
@@ -1009,6 +1013,21 @@ class _Builder:
         if k == 'TEXTAREA':
             ctrl.SetMinSize(ctrl.FromDIP(wx.Size(-1, 80)))
             return self.wrap(parent, node, ctrl, 1, True)
+        if k == 'TEXTBOX':
+            builder_ref = self
+
+            def on_key(event, ctrl=ctrl, parent=parent, builder=builder_ref):
+                if event.GetKeyCode() == wx.WXK_DOWN and not \
+                        (event.ShiftDown() or event.ControlDown()):
+                    lbs = builder.parent_listboxes.get(id(parent))
+                    if lbs:
+                        lb = lbs[0]
+                        if lb.GetSelection() == wx.NOT_FOUND and lb.GetCount():
+                            lb.SetSelection(0)
+                        lb.SetFocus()
+                        return
+                event.Skip()
+            ctrl.Bind(wx.EVT_KEY_DOWN, on_key)
         ctrl.SetMinSize(ctrl.FromDIP(wx.Size(140, 24)))
         return self.wrap(parent, node, ctrl, 0, False)
 
