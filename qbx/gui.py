@@ -1300,6 +1300,12 @@ class _Builder:
                     builder.set_module_var(sel_var, sel)
                 if onchange:
                     onchange(event)
+                # keep keyboard focus in the navigator: refreshers may
+                # rebuild the editor while this handler runs
+                try:
+                    lc.SetFocus()
+                except Exception:
+                    pass
 
             lc.Bind(wx.EVT_LIST_ITEM_SELECTED, on_select)
             lc.Bind(wx.EVT_LIST_ITEM_DESELECTED, on_select)
