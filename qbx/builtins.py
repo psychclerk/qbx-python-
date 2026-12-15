@@ -396,18 +396,23 @@ def sys_log(ip, node, a):
 
 
 def sys_run(ip, node, a):
-    """SYSTEM.RUN(source) — compile and run QBX code in a child
+    """SYSTEM.RUN(source [, name]) — compile and run QBX code in a child
     interpreter sharing this one's console; GUI child windows are added
-    to the running application."""
+    to the running application. Errors report the given name."""
     text = to_display(_arg(a, 0, node))
+    name = to_display(a[1]) if len(a) > 1 and a[1] is not None and \
+        to_display(a[1]) != '' else '<run>'
     import io as _io
     from .interp import Interpreter
     from .lexer import tokenize
     from .parser import Parser
-    program = Parser(tokenize(text, '<run>'), '<run>').parse_program()
-    child = Interpreter(ip.filename, headless=ip.headless, out=ip.out)
+    program = Parser(tokenize(text, name), name).parse_program()
+    child = Interpreter(name, headless=ip.headless, out=ip.out)
     child.script_args = list(ip.script_args)
-    child.run(program)
+    try:
+        child.run(program)
+    except SystemExit:
+        pass
     if child.windows and ip.gui_api is not None:
         for w in child.windows:
             ip.gui_api.addchildwindow(w)

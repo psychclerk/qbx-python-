@@ -86,16 +86,18 @@ WINDOW IDE
                     END LISTBOX
                 END LAYOUT
             END SPLITTER
-            TEXTAREA console_text
-                LABEL "Console"
-                EXPAND TRUE
-            END TEXTAREA
+            LAYOUT VERTICAL
+                ROW
+                    BUTTON "Clear"
+                        ONCLICK DO_CLEAR()
+                    END BUTTON
+                END ROW
+                TEXTAREA console_text
+                    LABEL "Console"
+                    EXPAND TRUE
+                END TEXTAREA
+            END LAYOUT
         END SPLITTER
-        ROW
-            BUTTON "Clear Console"
-                ONCLICK DO_CLEAR()
-            END BUTTON
-        END ROW
     END LAYOUT
 END WINDOW
 
@@ -106,6 +108,7 @@ SUB DO_NEW()
     current_file = ""
     status = "untitled.bas"
     console_text = console_text + "\n[new buffer]\n"
+    UPDATE_FUNCS()
 END SUB
 
 SUB DO_OPEN()
@@ -119,6 +122,7 @@ SUB DO_OPEN()
         current_file = f
         status = f
         console_text = console_text + "\n[opened " + f + "]\n"
+        UPDATE_FUNCS()
     CATCH e
         console_text = console_text + "\nERROR: " + e + "\n"
         GUI.ALERT("Cannot open file: " + e)
@@ -149,8 +153,12 @@ SUB DO_RUN()
     SYSTEM.CAPTURE("ON")
     DIM failed AS BOOL = FALSE
     DIM err_text AS STRING = ""
+    DIM target AS STRING = current_file
+    IF target = "" THEN
+        target = "<buffer>"
+    END IF
     TRY
-        SYSTEM.RUN(code)
+        SYSTEM.RUN(code, target)
     CATCH e
         failed = TRUE
         err_text = e
