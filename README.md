@@ -116,6 +116,10 @@ menu and event in one window.
   bridge automatically (Python lists/dicts become LIST/DICT, results are
   wrapped, QBX lists/dicts unwrap when passed in); Python exceptions surface
   as catchable QBX errors.
+- `FINDREPLACE` statement (and `GUI.FINDREPLACE()`): opens the built-in
+  Find/Replace dialog for the focused CODEEDITOR/TEXTAREA — find next with
+  wrap-around, single replace, replace all, match-case toggle; edits write
+  back to the bound variable. Optional initial text: `FINDREPLACE "PRINT"`.
 - Editor support API: `GUI.CUT/COPY/PASTE/SELECTALL` (focused editor),
   `GUI.FIND(text)` → BOOL, `GUI.REPLACE(find, repl)` → count,
   `GUI.FONTDIALOG(current)` → "face|size" or NULL, `GUI.SETFONT(face, size)`,

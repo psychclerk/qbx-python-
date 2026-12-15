@@ -237,6 +237,9 @@ class Widget:
     def GetContainingSizer(self):
         return getattr(self, 'containing_sizer', None)
 
+    def GetParent(self):
+        return self.parent
+
     def Destroy(self):
         self.destroyed = True
 
@@ -422,6 +425,12 @@ class TextCtrl(Widget):
 
     def SetSelection(self, a, b=None):
         self.sel_range = (a, b if b is not None else a)
+
+    def GetStringSelection(self):
+        r = getattr(self, 'sel_range', (0, 0))
+        if isinstance(r, tuple) and r[0] < r[1]:
+            return self.value[r[0]:r[1]]
+        return ''
 
     def SetFont(self, f):
         self.font = f
@@ -809,6 +818,27 @@ def NewIdRef():
 NewIdRef.counter = 1000
 
 
+class Dialog(Widget):
+    def __init__(self, parent=None, title='', **kw):
+        super().__init__(parent, title=title)
+        self.modal_result = _next_dialog_result(5100)
+        self.ended = False
+
+    def ShowModal(self):
+        self.shown_modal = True
+        return self.modal_result
+
+    def EndModal(self, r):
+        self.ended = True
+        self.modal_result = r
+
+    def SetSizer(self, sizer):
+        self.sizer = sizer
+
+    def Destroy(self):
+        self.destroyed = True
+
+
 class FileDialog:
     def __init__(self, parent=None, title='', defaultDir='', defaultFile='',
                  wildcard='', style=0, **kw):
@@ -984,6 +1014,7 @@ def install():
     names = {
         # classes
         'App': App, 'Frame': Frame, 'Panel': Panel, 'Sizer': Sizer,
+        'Dialog': Dialog,
         'BoxSizer': Sizer, 'GridSizer': Sizer, 'StaticBoxSizer': Sizer,
         'StaticText': StaticText, 'TextCtrl': TextCtrl, 'SpinCtrl': SpinCtrl,
         'CheckBox': CheckBox, 'Slider': Slider, 'Choice': Choice,
@@ -1018,6 +1049,7 @@ def install():
     # constants
     consts = {
         'VERTICAL': 1, 'HORIZONTAL': 2, 'EXPAND': 4, 'ALL': 8,
+        'ALIGN_CENTER': 16, 'ALIGN_CENTRE': 16, 'ALIGN_RIGHT': 32,
         'SP_LIVE_UPDATE': 16, 'LC_REPORT': 32, 'TE_PASSWORD': 64,
         'TE_MULTILINE': 128, 'TB_HORIZONTAL': 256, 'TB_TEXT': 512,
         'TB_FLAT': 1024, 'SL_HORIZONTAL': 2048, 'SL_LABELS': 4096,

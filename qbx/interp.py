@@ -143,6 +143,13 @@ class Interpreter:
             msg = self.eval(node.value, env)
             raise QBXError('UserError', to_display(msg), node.line, node.col,
                            self.filename)
+        elif k == 'FindReplace':
+            initial = self.eval(node.initial, env) \
+                if node.initial is not None else ''
+            if self.gui_api:
+                self.gui_api.findreplace(initial)
+            else:
+                self.out.write('[FINDREPLACE] requires a GUI.\n')
         elif k == 'Try':
             self.do_try(node, env)
         elif k == 'FuncDef':

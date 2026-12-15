@@ -204,6 +204,11 @@ if wx is not None:
             w.SetSelection(idx, idx + len(str(text)))
             return True
 
+        def _sync_editor(self, w):
+            name = self.b.editor_names.get(id(w))
+            if name and hasattr(self.b, 'set_var'):
+                self.b.set_var(name, w.GetText())
+
         def replace(self, find, repl):
             w = self._focused_editor()
             if w is None or not str(find):
@@ -212,6 +217,7 @@ if wx is not None:
             n = s.count(str(find))
             if n:
                 w.SetText(s.replace(str(find), str(repl)))
+                self._sync_editor(w)
             return n
 
         def fontdialog(self, current=''):
@@ -247,6 +253,26 @@ if wx is not None:
                 return None
             for ed in self.b.editors:
                 ed.SetFont(f)
+            return None
+
+        def findreplace(self, initial=''):
+            w = self._focused_editor()
+            if w is None:
+                return None
+            start = str(initial or '')
+            if not start and hasattr(w, 'GetStringSelection'):
+                start = w.GetStringSelection() or ''
+            parent = w
+            for _ in range(10):
+                p = parent.GetParent() if hasattr(parent, 'GetParent') \
+                    else None
+                if p is None:
+                    break
+                parent = p
+            d = _FindReplaceDialog(parent, w, self.b, start)
+            self.b.last_findreplace = d
+            d.dlg.ShowModal()
+            d.dlg.Destroy()
             return None
 
         def show(self, wid):
@@ -289,6 +315,8 @@ class _Builder:
         self.parent_listboxes = {}
         self.widgets_by_id = {}
         self.editors = []
+        self.editor_names = {}
+        self.last_findreplace = None
         self.api = _GuiApi(self)
         interp.gui_api = self.api
         for wdef in interp.windows:
@@ -1116,6 +1144,7 @@ class _Builder:
             ctrl = stc.StyledTextCtrl(parent)
             configure_qbx_stc(ctrl)
             self.editors.append(ctrl)
+            self.editor_names[id(ctrl)] = name
             ctrl.SetText(str(self.get_var(name, '') or ''))
             onchange = self.handler(node, 'ONCHANGE')
             builder = self
@@ -1216,6 +1245,7 @@ class _Builder:
         editor = stc.StyledTextCtrl(splitter)
         configure_qbx_stc(editor)
         self.editors.append(editor)
+        self.editor_names[id(editor)] = name
         preview = html.HtmlWindow(splitter)
         splitter.SplitVertically(editor, preview)
         splitter.SetSashPosition(splitter.FromDIP(320))
@@ -1410,6 +1440,131 @@ class _Builder:
         tv.SetMinSize(tv.FromDIP(wx.Size(220, 120)))
         return self.wrap(parent, node, tv, 1, True)
 
+
+
+class _FindReplaceDialog:
+    """Built-in Find / Replace dialog for CODEEDITOR / TEXTAREA widgets."""
+
+    def __init__(self, parent, editor, builder, initial=''):
+        self.editor = editor
+        self.builder = builder
+        self.dlg = wx.Dialog(parent, title='Find / Replace')
+        box = wx.BoxSizer(wx.VERTICAL)
+        box.Add(wx.StaticText(self.dlg, label='Find what:'), 0,
+                wx.ALL, self._b)
+        self.find_box = wx.TextCtrl(self.dlg, value=str(initial or ''))
+        box.Add(self.find_box, 0, wx.EXPAND | wx.ALL, self._b)
+        box.Add(wx.StaticText(self.dlg, label='Replace with:'), 0,
+                wx.ALL, self._b)
+        self.repl_box = wx.TextCtrl(self.dlg)
+        box.Add(self.repl_box, 0, wx.EXPAND | wx.ALL, self._b)
+        self.match_case = wx.CheckBox(self.dlg, label='Match case')
+        box.Add(self.match_case, 0, wx.ALL, self._b)
+        self.status = wx.StaticText(self.dlg, label='')
+        box.Add(self.status, 0, wx.ALL, self._b)
+        row = wx.BoxSizer(wx.HORIZONTAL)
+        self.find_btn = wx.Button(self.dlg, label='Find Next')
+        self.repl_btn = wx.Button(self.dlg, label='Replace')
+        self.all_btn = wx.Button(self.dlg, label='Replace All')
+        self.close_btn = wx.Button(self.dlg, label='Close')
+        row.Add(self.find_btn, 0, wx.ALL, self._b)
+        row.Add(self.repl_btn, 0, wx.ALL, self._b)
+        row.Add(self.all_btn, 0, wx.ALL, self._b)
+        row.Add(self.close_btn, 0, wx.ALL, self._b)
+        box.Add(row, 0, wx.ALIGN_CENTER)
+        self.dlg.SetSizer(box)
+        self.find_btn.Bind(wx.EVT_BUTTON, self.on_find)
+        self.repl_btn.Bind(wx.EVT_BUTTON, self.on_replace)
+        self.all_btn.Bind(wx.EVT_BUTTON, self.on_replace_all)
+        self.close_btn.Bind(wx.EVT_BUTTON, self.on_close)
+
+    _b = 6
+
+    def _casefold(self, s):
+        return s if self.match_case.GetValue() else s.lower()
+
+    def _find(self):
+        needle = self.find_box.GetValue()
+        if not needle:
+            return False
+        hay = self._casefold(self.editor.GetText())
+        needle = self._casefold(needle)
+        sel = self.editor.GetSelection()
+        start = sel[1] if isinstance(sel, tuple) and len(sel) == 2 else 0
+        if not isinstance(start, int) or isinstance(start, bool):
+            start = 0
+        idx = hay.find(needle, start)
+        if idx == -1:
+            idx = hay.find(needle)
+        if idx == -1:
+            self.status.SetLabel('Not found.')
+            return False
+        self.editor.SetSelection(idx, idx + len(needle))
+        self.status.SetLabel('Found.')
+        return True
+
+    def _sync(self):
+        name = self.builder.editor_names.get(id(self.editor))
+        if name:
+            self.builder.set_var(name, self.editor.GetText())
+            self.builder.refresh_all()
+
+    def on_find(self, event):
+        self._find()
+        if event is not None and hasattr(event, 'Skip'):
+            event.Skip()
+
+    def on_replace(self, event):
+        needle = self.find_box.GetValue()
+        if needle:
+            s = self.editor.GetText()
+            sel = self.editor.GetSelection()
+            if isinstance(sel, tuple) and len(sel) == 2 and sel[0] < sel[1]:
+                seg = s[sel[0]:sel[1]]
+                fold = self.match_case.GetValue()
+                if seg == needle or (not fold and
+                                     seg.lower() == needle.lower()):
+                    repl = self.repl_box.GetValue()
+                    self.editor.SetText(
+                        s[:sel[0]] + repl + s[sel[1]:])
+                    self._sync()
+        self._find()
+        if event is not None and hasattr(event, 'Skip'):
+            event.Skip()
+
+    def on_replace_all(self, event):
+        needle = self.find_box.GetValue()
+        repl = self.repl_box.GetValue()
+        if needle:
+            s = self.editor.GetText()
+            if self.match_case.GetValue():
+                n = s.count(needle)
+                if n:
+                    self.editor.SetText(s.replace(needle, repl))
+            else:
+                low, nlow = s.lower(), needle.lower()
+                n = low.count(nlow)
+                if n:
+                    out = []
+                    pos = 0
+                    while True:
+                        i = low.find(nlow, pos)
+                        if i == -1:
+                            out.append(s[pos:])
+                            break
+                        out.append(s[pos:i])
+                        out.append(repl)
+                        pos = i + len(needle)
+                    self.editor.SetText(''.join(out))
+            self.status.SetLabel('Replaced %d.' % n)
+            self._sync()
+        if event is not None and hasattr(event, 'Skip'):
+            event.Skip()
+
+    def on_close(self, event):
+        self.dlg.EndModal(wx.ID_OK)
+        if event is not None and hasattr(event, 'Skip'):
+            event.Skip()
 
 
 # -- chart painting -------------------------------------------------------------

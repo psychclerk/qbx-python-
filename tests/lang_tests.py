@@ -131,6 +131,8 @@ TRY
 CATCH e
     PRINT "import caught"
 END TRY
+
+FINDREPLACE
 '''
 
 
@@ -149,7 +151,7 @@ def main():
         'TRUE', '[SHOWDIALOG] Nope (headless)',
         'got: 42', 'caught: Undefined variable',
         '[1, 2, 3]', '7', 'key n', '3', '<module qbx>',
-        'import caught',
+        'import caught', '[FINDREPLACE] requires a GUI.',
     ]
     missing = [e for e in expected if e not in out]
     print(out)

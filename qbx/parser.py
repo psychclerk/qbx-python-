@@ -153,6 +153,12 @@ class Parser:
         if u == 'THROW':
             tok = self.advance()
             return Node('Throw', tok.line, tok.col, value=self.parse_expr())
+        if u == 'FINDREPLACE':
+            tok = self.advance()
+            initial = None
+            if self.peek().kind not in ('NEWLINE', 'COLON', 'EOF'):
+                initial = self.parse_expr()
+            return Node('FindReplace', tok.line, tok.col, initial=initial)
         if u == 'RETURN':
             tok = self.advance()
             value = None

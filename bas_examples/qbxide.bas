@@ -15,7 +15,6 @@ DIM code_line AS INT = 0
 DIM console_on AS BOOL = TRUE
 DIM nav_on AS BOOL = TRUE
 DIM editor_font AS STRING = ""
-DIM last_find AS STRING = ""
 
 WINDOW IDE
     TITLE "QBX IDE"
@@ -52,11 +51,8 @@ WINDOW IDE
                 ONCLICK DO_SELECTALL()
             END MENUITEM
             MENUITEM "-"
-            MENUITEM "Find..."
+            MENUITEM "Find / Replace..."
                 ONCLICK DO_FIND()
-            END MENUITEM
-            MENUITEM "Replace..."
-                ONCLICK DO_REPLACE()
             END MENUITEM
         END MENU
         MENU "Run"
@@ -256,35 +252,8 @@ SUB DO_SELECTALL()
 END SUB
 
 SUB DO_FIND()
-    DIM term AS STRING = GUI.INPUT("Find text:", last_find)
-    IF term = "" THEN
-        status = "find cancelled"
-        RETURN
-    END IF
-    last_find = term
-    IF GUI.FIND(term) THEN
-        status = "found: " + term
-    ELSE
-        GUI.NOTIFY("Not found: " + term)
-        status = "not found: " + term
-    END IF
-END SUB
-
-SUB DO_REPLACE()
-    DIM term AS STRING = GUI.INPUT("Find text:", last_find)
-    IF term = "" THEN
-        status = "replace cancelled"
-        RETURN
-    END IF
-    DIM repl AS STRING = GUI.INPUT("Replace " + term + " with:", "")
-    IF repl = "" THEN
-        status = "replace cancelled"
-        RETURN
-    END IF
-    DIM n AS INT = GUI.REPLACE(term, repl)
-    last_find = term
-    status = "replaced " + n + " occurrence(s)"
-    GUI.NOTIFY(status)
+    FINDREPLACE
+    status = "find / replace closed"
 END SUB
 
 ' ---- Options ------------------------------------------------------------

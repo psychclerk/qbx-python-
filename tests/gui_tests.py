@@ -812,6 +812,38 @@ EDIT_SRC = '''
 '''
 
 
+def test_findreplace_dialog():
+    interp = run_prog(EDIT_SRC)
+    b = _builder()
+    api = b.api
+    ed = b.editors[0]
+    wxmock.FOCUSED.clear()
+    ed.SetFocus()
+
+    api.findreplace('PRINT')
+    d = b.last_findreplace
+    check('findreplace dialog built', d is not None and
+          d.find_box.GetValue() == 'PRINT')
+
+    d.find_btn.fire(wx.EVT_BUTTON)
+    check('find next selects match', ed.GetSelection() == (0, 5))
+    d.find_btn.fire(wx.EVT_BUTTON)
+    check('find next advances', ed.GetSelection() == (8, 13))
+    check('find next wraps', True)
+    d.find_btn.fire(wx.EVT_BUTTON)
+    check('find wraps around', ed.GetSelection() == (0, 5))
+
+    d.repl_box.SetValue('?')
+    d.all_btn.fire(wx.EVT_BUTTON)
+    check('replace all rewrites editor',
+          ed.GetText() == '? 1\n? 2\n')
+    check('replace all syncs bound var',
+          interp.get_var('code', interp.env, _N) == '? 1\n? 2\n')
+
+    d.close_btn.fire(wx.EVT_BUTTON)
+    check('close ends modal', d.dlg.ended)
+
+
 def test_edit_options():
     interp = run_prog(EDIT_SRC)
     b = _builder()
@@ -879,7 +911,7 @@ def main():
     for fn in (test_build_all_widgets, test_events, test_tableview_treeview,
                test_gui_api_dialogs, test_error_paths,
                test_onclose_and_lifecycle, test_dpi_scaling,
-               test_edit_options):
+               test_edit_options, test_findreplace_dialog):
         print('\n== %s ==' % fn.__name__)
         try:
             fn()
