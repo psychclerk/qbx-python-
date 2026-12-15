@@ -144,6 +144,11 @@ if wx is not None:
         def showwindow(self, name):
             return self.b.show_window(str(name))
 
+        def addchildwindow(self, wdef):
+            fr = self.b.build_window(wdef, show=True)
+            self.b.refresh_all()
+            return fr
+
 
 
 class _Builder:

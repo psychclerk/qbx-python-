@@ -47,7 +47,7 @@ def main():
     expect('06_stdlib.bas', ['5', '3.57', '12', '1024', 'Ba', 'a|b|c',
                              'Invalid number:', 'Done'])
     # parse-only for GUI examples (headless run registers windows, no GUI)
-    for gui_example in ('07_gui_demo.bas', 'PatientManager.bas', 'demogui.bas'):
+    for gui_example in ('07_gui_demo.bas', 'PatientManager.bas', 'demogui.bas', 'qbxide.bas'):
         path = os.path.join(EXAMPLES, gui_example)
         code, out = run(path)
         print('%-28s %s' % (gui_example, 'OK' if code == 0 else 'FAIL'))

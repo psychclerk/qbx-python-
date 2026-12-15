@@ -395,6 +395,46 @@ def sys_log(ip, node, a):
     return None
 
 
+def sys_run(ip, node, a):
+    """SYSTEM.RUN(source) — compile and run QBX code in a child
+    interpreter sharing this one's console; GUI child windows are added
+    to the running application."""
+    text = to_display(_arg(a, 0, node))
+    import io as _io
+    from .interp import Interpreter
+    from .lexer import tokenize
+    from .parser import Parser
+    program = Parser(tokenize(text, '<run>'), '<run>').parse_program()
+    child = Interpreter(ip.filename, headless=ip.headless, out=ip.out)
+    child.script_args = list(ip.script_args)
+    child.run(program)
+    if child.windows and ip.gui_api is not None:
+        for w in child.windows:
+            ip.gui_api.addchildwindow(w)
+    return None
+
+
+def sys_capture(ip, node, a):
+    """SYSTEM.CAPTURE("ON"|"OFF") — route PRINT (and child RUN) output
+    into a buffer; "OFF" returns the captured text."""
+    mode = to_display(_arg(a, 0, node)).upper()
+    import io as _io
+    if mode == 'ON':
+        if getattr(ip, '_capturing', False):
+            return None
+        ip._capturing = True
+        ip._out_prev = ip.out
+        ip.out = _io.StringIO()
+        return None
+    if not getattr(ip, '_capturing', False):
+        return ''
+    captured = ip.out.getvalue()
+    ip.out = ip._out_prev
+    ip._capturing = False
+    ip._out_prev = None
+    return captured
+
+
 # ---- CHART -----------------------------------------------------------------
 def _chart(ctype, ip, node, a):
     labels = _arg(a, 0, node)
@@ -562,6 +602,7 @@ def install_builtins(interp):
     env.declare('SYSTEM', Namespace('SYSTEM', {
         'APPDIR': sys_appdir, 'CWD': sys_cwd, 'ENV': sys_env, 'OS': sys_os,
         'ARGS': sys_args, 'EXIT': sys_exit, 'LOG': sys_log,
+        'RUN': sys_run, 'CAPTURE': sys_capture,
     }))
     env.declare('CHART', Namespace('CHART', {
         'BAR': lambda ip, node, a: _chart('bar', ip, node, a),

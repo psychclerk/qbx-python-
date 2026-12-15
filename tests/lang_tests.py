@@ -96,6 +96,21 @@ PRINT NOT FALSE
 PRINT (1 < 2) AND (2 < 3)
 PRINT 10 % 3
 PRINT 7 / 2
+
+PRINT GUI.YESNO("Ok?")
+PRINT GUI.SHOWDIALOG("Nope")
+
+SYSTEM.CAPTURE("ON")
+SYSTEM.RUN("PRINT 40 + 2")
+PRINT "got: " + SYSTEM.CAPTURE("OFF")
+
+SYSTEM.CAPTURE("ON")
+TRY
+    SYSTEM.RUN("PRINT oops_variable")
+CATCH e
+    PRINT "caught: " + e
+END TRY
+PRINT SYSTEM.CAPTURE("OFF")
 '''
 
 
@@ -111,6 +126,8 @@ def main():
         'tab:\there', 'He said "hi" to me', 'json {"k": 1} stays', '5!=120',
         'big total', '99', '6', 'caught boom', 'after while', 'odd',
         'TRUE', 'TRUE', '1', '3',
+        'TRUE', '[SHOWDIALOG] Nope (headless)',
+        'got: 42', 'caught: Undefined variable',
     ]
     missing = [e for e in expected if e not in out]
     print(out)

@@ -58,10 +58,15 @@ WINDOW Main
 END WINDOW
 ```
 
+- `SYSTEM.RUN(source)` — compile and run QBX code from a string in a child interpreter (errors flow into `TRY/CATCH`; GUI child windows are added to the running app); `SYSTEM.CAPTURE("ON"/"OFF")` — capture PRINT output into a string
+
+- `SYSTEM.RUN(source)` — compile and run QBX code from a string in a child interpreter (errors flow into `TRY/CATCH`; GUI child windows are added to the running app); `SYSTEM.CAPTURE("ON"/"OFF")` — capture PRINT output into a string
+
 See `bas_examples/` for `01_hello` through `06_stdlib`, the GUI demo
 `07_gui_demo.bas`, the complete `PatientManager.bas` application
 (GUI + SQLite + table view), and `demogui.bas` — every widget, container,
 menu and event in one window.
+`qbxide.bas` — the QBX IDE written in QBX itself (CODEEDITOR + console + Run via `SYSTEM.RUN`); `python -m qbx ide` is the native Python IDE.
 
 ## GUI notes (DPI awareness)
 
