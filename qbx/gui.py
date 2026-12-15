@@ -291,7 +291,12 @@ if wx is not None:
 
         def visible(self, wid):
             w = self.b.widgets_by_id.get(str(wid).upper())
-            return bool(w is not None and w.IsShown())
+            if w is None:
+                return False
+            try:
+                return bool(w.IsShown() and not w.IsBeingDeleted())
+            except Exception:
+                return False
 
         def _relayout(self):
             fr = self.b.main_frame
@@ -306,14 +311,21 @@ ALL_BUILDERS = []
 
 def _exit_if_no_visible_frames():
     """Leave the wx main loop when no top-level frame is shown — hidden
-    windows (HIDDEN TRUE, lazy dialogs) must not keep the app alive."""
+    windows (HIDDEN TRUE, lazy dialogs) must not keep the app alive.
+    Tolerates windows already destroyed or being deleted."""
     app = wx.GetApp()
     if app is None:
         return
-    for w in wx.GetTopLevelWindows():
-        if getattr(w, 'IsShown', lambda: False)() and \
-                getattr(w, 'destroyed', False) is not True:
-            return
+    try:
+        tops = list(wx.GetTopLevelWindows())
+    except Exception:
+        return
+    for w in tops:
+        try:
+            if w.IsShown() and not w.IsBeingDeleted():
+                return
+        except Exception:
+            continue
     app.Exit()
 
 
@@ -504,7 +516,12 @@ class _Builder:
             event.Skip()
             wx.CallAfter(_exit_if_no_visible_frames)
 
+        def on_destroyed(event):
+            wx.CallAfter(_exit_if_no_visible_frames)
+            event.Skip()
+
         frame.Bind(wx.EVT_CLOSE, on_close)
+        frame.Bind(wx.EVT_DESTROY, on_destroyed)
         frame.Bind(wx.EVT_SIZE, lambda event: (self.apply_sashes(),
                                                event.Skip()))
         st_e = node.attrs.get('STATUSBAR')

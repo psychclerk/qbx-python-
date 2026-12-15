@@ -845,6 +845,19 @@ def test_exit_when_no_visible_frames():
     check('exits once only hidden windows remain', app.exited)
 
 
+def test_exit_tolerates_dead_windows():
+    interp = run_prog(EXIT_SRC)
+    b = _builder()
+    app = wxmock._TheApp.instance
+    app.exited = False
+    b.frames[1].Show(True)
+    b.frames[1].Destroy()
+    wxmock.ALL_FRAMES.append(b.frames[1])   # real wx can still list it
+    b.frames[0].Close()
+    _drain_pending()
+    check('dead window does not block exit', app.exited)
+
+
 def test_exit_waits_for_last_visible():
     interp = run_prog(EXIT_SRC)
     b = _builder()
@@ -995,6 +1008,7 @@ def main():
                test_onclose_and_lifecycle, test_dpi_scaling,
                test_edit_options, test_findreplace_dialog,
                test_exit_when_no_visible_frames,
+               test_exit_tolerates_dead_windows,
                test_exit_waits_for_last_visible):
         print('\n== %s ==' % fn.__name__)
         wxmock.ALL_FRAMES.clear()

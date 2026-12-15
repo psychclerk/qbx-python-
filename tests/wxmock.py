@@ -49,6 +49,10 @@ class _TheApp:
     instance = None
 
 
+class PyDeadObjectError(Exception):
+    pass
+
+
 class Size:
     def __init__(self, x=-1, y=-1):
         self.x, self.y = x, y
@@ -220,7 +224,12 @@ class Widget:
         self.shown = bool(show)
 
     def IsShown(self):
+        if self.destroyed:
+            raise PyDeadObjectError('window destroyed')
         return self.shown
+
+    def IsBeingDeleted(self):
+        return self.destroyed
 
     def SetMinSize(self, s):
         self.min_size = s
@@ -244,6 +253,7 @@ class Widget:
         self.destroyed = True
         if self in ALL_FRAMES:
             ALL_FRAMES.remove(self)
+        self.fire(sys.modules['wx'].EVT_DESTROY)
 
 
 FOCUSED = []
@@ -861,6 +871,7 @@ class Dialog(Widget):
         self.destroyed = True
         if self in ALL_FRAMES:
             ALL_FRAMES.remove(self)
+        self.fire(sys.modules['wx'].EVT_DESTROY)
 
 
 class FileDialog:
@@ -1069,7 +1080,7 @@ def install():
               'EVT_LIST_ITEM_DESELECTED', 'EVT_TREE_SEL_CHANGED',
               'EVT_FILEPICKER_CHANGED', 'EVT_DIRPICKER_CHANGED',
               'EVT_COLOURPICKER_CHANGED', 'EVT_PAINT', 'EVT_SIZE',
-              'EVT_SPLITTER_SASH_POS_CHANGED'):
+              'EVT_SPLITTER_SASH_POS_CHANGED', 'EVT_DESTROY'):
         setattr(wx, e, MockEvent(e))
 
     # constants

@@ -31,6 +31,9 @@ WINDOW IDE
             MENUITEM "Save..."
                 ONCLICK DO_SAVE()
             END MENUITEM
+            MENUITEM "Reload from disk"
+                ONCLICK DO_RELOAD()
+            END MENUITEM
             MENUITEM "-"
             MENUITEM "Exit"
                 ONCLICK DO_EXIT()
@@ -177,6 +180,21 @@ END SUB
 
 ' ---- Run ---------------------------------------------------------------
 
+SUB DO_RELOAD()
+    IF current_file = "" OR current_file = NULL THEN
+        status = "nothing to reload"
+        RETURN
+    END IF
+    TRY
+        code = FILE.READ(current_file)
+        UPDATE_FUNCS()
+        status = "reloaded " + current_file
+    CATCH e
+        PRINT "ERROR: cannot reload " + current_file + ": " + e
+        status = "reload failed"
+    END TRY
+END SUB
+
 SUB DO_RUN()
     DIM target AS STRING = current_file
     IF target = "" OR target = NULL THEN
@@ -184,6 +202,15 @@ SUB DO_RUN()
     END IF
     status = "running " + target + "..."
     PRINT "---- run " + target + " ----"
+    IF target != "<buffer>" THEN
+        TRY
+            IF FILE.READ(target) != code THEN
+                PRINT "NOTE: buffer differs from " + target + " (File > Reload from disk)"
+            END IF
+        CATCH e
+            PRINT "NOTE: " + target + " cannot be read (" + e + ")"
+        END TRY
+    END IF
     TRY
         SYSTEM.RUN(code, target)
     CATCH e
