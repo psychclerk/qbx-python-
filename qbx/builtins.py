@@ -211,6 +211,12 @@ def str_asc(ip, node, a):
     return ord(s)
 
 
+def sys_timer(ip, node, a):
+    """TIMER — high-resolution elapsed-seconds counter for benchmarking."""
+    import time
+    return time.perf_counter()
+
+
 # ---- DATE ------------------------------------------------------------------
 def date_now(ip, node, a):
     return _dt.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
@@ -914,7 +920,7 @@ def install_builtins(interp):
         'REPLACE': str_replace, 'SPLIT': str_split, 'JOIN': str_join,
         'INSTR': str_instr, 'CONTAINS': str_contains,
         'STARTSWITH': str_startswith, 'ENDSWITH': str_endswith,
-        'CHR': str_chr, 'ASC': str_asc,
+        'CHR': str_chr, 'ASC': str_asc, 'TIMER': sys_timer,
     }
     for name, fn in bare.items():
         env.declare(name, Builtin(name, fn))
