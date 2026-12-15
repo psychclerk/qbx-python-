@@ -1125,9 +1125,12 @@ def test_tableview_sel_without_selindex():
 THEME_SRC = '''
 DIM code AS STRING = "PRINT 1"
 DIM md AS STRING = "# hi"
+DIM theme_status AS STRING = "ready"
 
 WINDOW Main
     TITLE "Themes"
+    SIZE 700, 500
+    STATUSBAR theme_status
     LAYOUT VERTICAL
         CODEEDITOR code
             THEME "MONOKAI"
@@ -1144,6 +1147,7 @@ def test_themes():
     from qbx import styled
     interp = run_prog(THEME_SRC)
     b = _builder()
+    check('statusbar built from attr', b.frames[0].GetStatusBar() is not None)
     eds = b.editors
     check('two themed editors built', len(eds) == 2)
     check('monokai editor background',
@@ -1189,6 +1193,12 @@ def test_themes():
               all(getattr(a, 'bg', None) is not None for a in plain))
         check('chrome: code editor not stomped by chrome',
               all('back:#272822' in ed.styles[0] for ed in eds2))
+        tb2 = frame2.GetToolBar()
+        sb2 = frame2.GetStatusBar()
+        if tb2 is not None:
+            check('chrome: toolbar themed', getattr(tb2, 'bg', None) is not None)
+        if sb2 is not None:
+            check('chrome: statusbar themed', getattr(sb2, 'bg', None) is not None)
 
 
 def main():

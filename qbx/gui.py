@@ -360,7 +360,16 @@ def _apply_theme_chrome(builder):
     chrome_fg = wx.Colour('#' + t['chrome_fg'])
     console_bg = wx.Colour('#' + t['console_back'])
     console_fg = wx.Colour('#' + t['console_fg'])
-    for frame in builder.frames:
+    for frame in list(getattr(builder, 'frames', [])):
+        for bar in _top_bars(frame):
+            try:
+                bar.SetBackgroundColour(panel)
+            except Exception:
+                pass
+            try:
+                bar.SetForegroundColour(console_fg)
+            except Exception:
+                pass
         try:
             frame.SetBackgroundColour(panel)
         except Exception:
@@ -383,6 +392,22 @@ def _apply_theme_chrome(builder):
             frame.Refresh()
         except Exception:
             pass
+
+
+def _top_bars(frame):
+    """Menubar / toolbar / statusbar live outside the widget tree."""
+    out = []
+    for getter in ('GetMenuBar', 'GetToolBar', 'GetStatusBar'):
+        fn = getattr(frame, getter, None)
+        if fn is None:
+            continue
+        try:
+            bar = fn()
+            if bar is not None:
+                out.append(bar)
+        except Exception:
+            pass
+    return out
 
 
 def _exit_if_no_visible_frames():
@@ -430,8 +455,14 @@ class _Builder:
             else:
                 hidden = truthy(self.attr(wdef.gui, 'HIDDEN', False))
                 self.build_window(wdef, show=not hidden)
+        from .styled import CURRENT_THEME
+        if CURRENT_THEME[0] != 'LIGHT':
+            try:
+                _apply_theme_chrome(self)
+            except Exception:
+                pass
 
-    # -- small helpers -----------------------------------------------------
+    # -- small helpers -------------------------------------------------
     def eval(self, expr):
         return self.interp.eval(expr, self.interp.env)
 

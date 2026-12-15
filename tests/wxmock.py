@@ -341,6 +341,15 @@ class Frame(Widget):
         self.statusbar = Widget(self)
         return self.statusbar
 
+    def GetMenuBar(self):
+        return self.menubar
+
+    def GetToolBar(self):
+        return self.toolbar
+
+    def GetStatusBar(self):
+        return self.statusbar
+
     def SetStatusText(self, text):
         self.status_text = str(text)
 
@@ -805,8 +814,9 @@ class Menu:
         self.entries.append((None, '-'))
 
 
-class ToolBar:
-    def __init__(self, parent=None):
+class ToolBar(Widget):
+    def __init__(self, parent=None, **kw):
+        super().__init__(parent)
         self.tools = []
 
     def AddTool(self, id, label, bitmap, bmp2=None, kind=None, short='',
