@@ -301,6 +301,9 @@ if wx is not None:
 
 
 
+ALL_BUILDERS = []
+
+
 class _Builder:
     def __init__(self, interp):
         self.interp = interp
@@ -319,6 +322,7 @@ class _Builder:
         self.last_findreplace = None
         self.api = _GuiApi(self)
         interp.gui_api = self.api
+        ALL_BUILDERS.append(self)
         for wdef in interp.windows:
             if wdef.is_dialog:
                 self.dialogs[wdef.name.upper()] = wdef

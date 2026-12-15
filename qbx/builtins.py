@@ -414,8 +414,8 @@ def sys_run(ip, node, a):
     except SystemExit:
         pass
     if child.windows and ip.gui_api is not None:
-        for w in child.windows:
-            ip.gui_api.addchildwindow(w)
+        from .gui import _Builder
+        _Builder(child)
     return None
 
 

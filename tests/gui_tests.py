@@ -672,19 +672,39 @@ def test_gui_api_dialogs():
     interp.gui_api.quit()
     check('quit exits app', wxmock._TheApp.instance.exited)
 
-    # SYSTEM.RUN injects a child window
-    before = len(b.frames)
+    # SYSTEM.RUN builds child windows in their own builder (child-scoped
+    # vars, handlers and DB session)
     from qbx import compile_source
-    prog = compile_source('WINDOW Extra\n    TITLE "Extra"\nEND WINDOW\n',
-                          '<x>')
-    interp2 = interp
-    run_child = compile_source('SYSTEM.RUN("WINDOW Extra\\n    TITLE \\"Extra\\"\\nEND WINDOW\\n")',
-                               '<x>')
+    before_builders = len(gui.ALL_BUILDERS)
+    run_child = compile_source(
+        'SYSTEM.RUN("WINDOW Extra\\n    TITLE \\"Extra\\"\\nEND WINDOW\\n")',
+        '<x>')
     try:
-        interp2.exec_stmt(run_child[0], interp2.env)
+        interp.exec_stmt(run_child[0], interp.env)
     except Exception as e:
-        check('SYSTEM.RUN injects child window', False, repr(e))
-    check('SYSTEM.RUN injects child window', len(b.frames) == before + 1)
+        check('SYSTEM.RUN child builder', False, repr(e))
+    check('SYSTEM.RUN child gets own builder',
+          len(gui.ALL_BUILDERS) == before_builders + 1)
+    nb = gui.ALL_BUILDERS[-1]
+    check('child window shown from child builder',
+          len(nb.frames) == 1 and nb.frames[0].title == 'Extra' and
+          nb.frames[0].shown)
+
+    # a widget in the child app binds to the CHILD's variables, not the
+    # parent's
+    run_child2 = compile_source(
+        'SYSTEM.RUN("DIM cvar AS STRING\\n'
+        'WINDOW Bound\\n    LAYOUT VERTICAL\\n        TEXTBOX cvar\\n'
+        '            EXPAND TRUE\\n        END TEXTBOX\\n    END LAYOUT\\n'
+        'END WINDOW\\n")', '<x>')
+    interp.exec_stmt(run_child2[0], interp.env)
+    nb2 = gui.ALL_BUILDERS[-1]
+    tb = [x for x in all_of(nb2.frames[0], wx.TextCtrl)][0]
+    tb.value = 'typed-in-child'
+    tb.fire(wx.EVT_TEXT)
+    check('child widget writes child var',
+          nb2.interp.get_var('cvar', nb2.interp.env, _N) ==
+          'typed-in-child')
 
 
 def test_error_paths():
