@@ -46,7 +46,8 @@ def check_wx():
 def run(interp):
     check_wx()
     app = _QbxApp(interp)
-    if not app.builder or not app.builder.frames:
+    builder = getattr(app, 'builder', None)
+    if builder is None or not builder.frames:
         return
     app.MainLoop()
 
@@ -220,6 +221,13 @@ class _Builder:
     def disp(self, v):
         return to_display(v)
 
+    def eval_display(self, expr, default=''):
+        """Evaluate label-ish expressions; undefined vars render as ''."""
+        try:
+            return self.disp(self.eval(expr))
+        except QBXError:
+            return default
+
     def dip(self, win, v):
         try:
             return win.FromDIP(int(v))
@@ -372,10 +380,12 @@ class _Builder:
             if menu.gkind != 'MENU':
                 continue
             m = wx.Menu()
-            title = str(self.eval(menu.args[0])) if menu.args else 'Menu'
+            title = self.eval_display(menu.args[0], 'Menu') if menu.args \
+                else 'Menu'
             for item in menu.children:
                 if item.gkind == 'MENUITEM':
-                    label = str(self.eval(item.args[0])) if item.args else '-'
+                    label = self.eval_display(item.args[0], '-') if item.args \
+                        else '-'
                     if label == '-':
                         m.AppendSeparator()
                         continue
@@ -393,7 +403,8 @@ class _Builder:
         grow = grow or truthy(self.attr(node, 'EXPAND', False))
         if k in ('LAYOUT', 'ROW', 'COLUMN', 'STACK'):
             orient = wx.VERTICAL
-            arg0 = str(self.eval(node.args[0])).upper() if node.args else ''
+            arg0 = self.eval_display(node.args[0]).upper() if node.args \
+                else ''
             if k == 'ROW':
                 orient = wx.HORIZONTAL
             elif k == 'COLUMN' or k == 'STACK':
@@ -414,7 +425,7 @@ class _Builder:
                 self.add_child(panel, ps, child, grow=True)
             sizer.Add(panel, 1 if grow else 0, wx.EXPAND | wx.ALL, border)
         elif k == 'GROUP':
-            label = str(self.eval(node.args[0])) if node.args else ''
+            label = self.eval_display(node.args[0]) if node.args else ''
             box = wx.StaticBoxSizer(wx.VERTICAL, parent, label=label)
             sb = box.GetStaticBox()
             for child in node.children:
@@ -431,7 +442,8 @@ class _Builder:
             for tab in node.children:
                 if tab.gkind != 'TAB':
                     continue
-                title = str(self.eval(tab.args[0])) if tab.args else 'Tab'
+                title = self.eval_display(tab.args[0], 'Tab') if tab.args \
+                    else 'Tab'
                 page = wx.Panel(nb)
                 ps = wx.BoxSizer(wx.VERTICAL)
                 page.SetSizer(ps)
@@ -454,8 +466,8 @@ class _Builder:
                 self.add_child(p2, s2, kids[1], grow=True)
                 sp.SetMinimumPaneSize(self.dip(sp, 60))
                 sp.SetSashGravity(1.0)
-                horiz = str(self.eval(node.args[0])).upper() == 'HORIZONTAL' \
-                    if node.args else False
+                horiz = self.eval_display(node.args[0]).upper() == \
+                    'HORIZONTAL' if node.args else False
                 if horiz:
                     sp.SplitHorizontally(p1, p2)
                 else:
@@ -494,7 +506,7 @@ class _Builder:
         for tool in node.children:
             if tool.gkind != 'TOOL':
                 continue
-            label = str(self.eval(tool.args[0])) if tool.args else ''
+            label = self.eval_display(tool.args[0]) if tool.args else ''
             bmp = self.resolve_bitmap(frame, self.attr(tool, 'ICON', ''), bmpsize)
             tid = wx.NewIdRef()
             tb.AddTool(tid, label, bmp, wx.NullBitmap, wx.ITEM_NORMAL, label, label)
@@ -530,8 +542,8 @@ class _Builder:
     def build_widget(self, parent, node):
         k = node.gkind
         if k == 'HEADING':
-            st = wx.StaticText(parent,
-                               label=str(self.eval(node.args[0])) if node.args else '')
+            st = wx.StaticText(parent, label=self.eval_display(node.args[0])
+                               if node.args else '')
             f = st.GetFont()
             f = f.Bold()
             f.SetPointSize(max(10, int(f.GetPointSize() * 1.4)))
@@ -544,7 +556,7 @@ class _Builder:
                 self.refreshers.append(refresh)
             return st, 0, False
         if k == 'LABEL':
-            txt = str(self.eval(node.args[0])) if node.args else ''
+            txt = self.eval_display(node.args[0]) if node.args else ''
             st = wx.StaticText(parent, label=txt)
             if node.args and self._is_dynamic(node.args[0]):
                 def refresh(st=st, arg0=node.args[0], builder=self):
@@ -554,7 +566,7 @@ class _Builder:
                 self.refreshers.append(refresh)
             return st, 0, False
         if k == 'BADGE':
-            txt = self.disp(self.eval(node.args[0])) if node.args else ''
+            txt = self.eval_display(node.args[0]) if node.args else ''
             st = wx.StaticText(parent, label=txt)
             st.SetBackgroundColour(wx.Colour('#FFC000'))
             st.SetForegroundColour(wx.BLACK)
@@ -566,7 +578,8 @@ class _Builder:
                 self.refreshers.append(refresh)
             return st, 0, False
         if k == 'BUTTON':
-            label = str(self.eval(node.args[0])) if node.args else 'OK'
+            label = self.eval_display(node.args[0], 'OK') if node.args \
+                else 'OK'
             b = wx.Button(parent, label=label)
             tt = self.attr(node, 'TOOLTIP')
             if tt is not None:
@@ -1120,11 +1133,13 @@ class _Builder:
 
         def on_select(event, tv=tv, builder=builder, sel_var=sel_var):
             item = event.GetItem()
-            if sel_var and item.IsOk():
+            if sel_var and item is not None and item.IsOk():
                 path = []
-                while item.IsOk():
+                while item is not None and item.IsOk():
                     path.append(tv.GetItemText(item))
                     item = tv.GetItemParent(item)
+                    if item is not None and item is tv.root:
+                        break
                 builder.set_module_var(sel_var, '/'.join(reversed(path)))
             event.Skip()
 

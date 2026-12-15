@@ -22,6 +22,7 @@ ATTR_NAMES = {
     'SEL', 'SELINDEX',
     'EXPAND', 'ICON', 'HIDDEN', 'WILDCARD', 'PROMPT',
     'SASHPOS', 'STATUSBAR',
+    'LINEVAR',
 }
 
 WIDGETS_WITH_LABEL = {
@@ -695,6 +696,11 @@ class Parser:
                 else:
                     child = self.parse_widget_block(u, args, t)
                 node.children.append(child)
+            elif u not in ATTR_NAMES and u not in WIDGET_KINDS and \
+                    u not in CONTAINER_KINDS and \
+                    not is_attr_for(kind, u):
+                self.error("Unknown widget or attribute '%s' inside %s"
+                           % (u, kind))
             else:
                 self.advance()
                 value = None
