@@ -189,6 +189,35 @@ SUB SET_ACTIVE(t AS STRING)
     GUI.SETTABTEXT("docs", docs, t)
 END SUB
 
+SUB REFRESH_TITLES()
+    DIM i AS INT = 0
+    FOR EACH rec IN tabs
+        GUI.SETTABTITLE("docs", i, TAB_LABEL(rec))
+        i = i + 1
+    NEXT
+END SUB
+
+FUNCTION TAB_LABEL(rec AS DICT) AS STRING
+    DIM mark AS STRING = ""
+    IF rec.modified THEN mark = "* "
+    RETURN mark + rec.name
+END FUNCTION
+
+' ---- Path helper -------------------------------------------------------
+
+FUNCTION BASENAME(p AS STRING) AS STRING
+    DIM parts AS LIST = SPLIT(p, "/")
+    IF parts.COUNT > 0 THEN
+        DIM last AS STRING = parts[parts.COUNT - 1]
+        DIM back AS LIST = SPLIT(last, "\\")
+        IF back.COUNT > 0 THEN
+            RETURN back[back.COUNT - 1]
+        END IF
+        RETURN last
+    END IF
+    RETURN p
+END FUNCTION
+
 ' ---- Function navigator ------------------------------------------------
 
 SUB EXTRACT_NAME(u AS STRING, keyword AS STRING) AS STRING
