@@ -68,6 +68,15 @@ if wx is not None:
                 return False
             return bool(self.builder.frames)
 
+        def OnExceptionInMainLoop(self):
+            import traceback
+            try:
+                sys.stderr.write('QBX internal error:\n')
+                traceback.print_exc()
+            except Exception:
+                pass
+            return True
+
 
     class _GuiApi:
         def __init__(self, builder):
@@ -440,10 +449,20 @@ class _Builder:
                 return
             except QBXError as e:
                 e.filename = e.filename or builder.interp.filename
+                builder.interp.out.write(e.format() + '\n')
+                try:
+                    sys.stderr.write(e.format() + '\n')
+                except Exception:
+                    pass
                 wx.MessageBox(e.format(), 'QBX Error', wx.OK | wx.ICON_ERROR)
             except Exception as e:
-                wx.MessageBox('ERROR [RuntimeError]: %s' % e, 'QBX Error',
-                              wx.OK | wx.ICON_ERROR)
+                msg = 'ERROR [RuntimeError]: %s' % e
+                builder.interp.out.write(msg + '\n')
+                try:
+                    sys.stderr.write(msg + '\n')
+                except Exception:
+                    pass
+                wx.MessageBox(msg, 'QBX Error', wx.OK | wx.ICON_ERROR)
             builder.refresh_all()
             if event is not None:
                 try:

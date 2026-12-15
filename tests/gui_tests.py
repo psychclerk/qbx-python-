@@ -758,6 +758,13 @@ END SUB
     btn.fire(gui.wx.EVT_BUTTON)
     check('THROW in handler shows error box',
           any('kaboom' in m[0] for m in wxmock.MESSAGEBOXES))
+    # the same error is also logged to the interpreter's out (terminal)
+    import io as _io
+    buf3 = _io.StringIO()
+    interp.out = buf3
+    btn.fire(gui.wx.EVT_BUTTON)
+    check('handler error logged to out',
+          'kaboom' in buf3.getvalue() and 'ERROR' in buf3.getvalue())
     # handler calling GUI.QUIT exits app
     interp = run_prog('''
 WINDOW W

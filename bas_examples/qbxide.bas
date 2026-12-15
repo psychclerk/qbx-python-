@@ -215,6 +215,15 @@ SUB DO_RUN()
         SYSTEM.RUN(code, target)
     CATCH e
         PRINT "ERROR: " + e
+        TRY
+            DIM disk AS STRING = FILE.READ(target)
+            IF disk != code THEN
+                PRINT "NOTE: buffer has " + SPLIT(code, "\n").COUNT + " lines; " + target + " has " + SPLIT(disk, "\n").COUNT + " lines"
+                PRINT ">> Use File > Reload from disk, then Run again"
+            END IF
+        CATCH e2
+            PRINT "NOTE: buffer could not be compared with " + target
+        END TRY
         status = "error running " + target
         RETURN
     END TRY
