@@ -8,6 +8,7 @@ WIDGET_KINDS = {
     'BUTTON', 'SLIDER', 'IMAGE', 'PROGRESSBAR', 'BADGE', 'TABLEVIEW',
     'LISTVIEW', 'TREEVIEW', 'CODEEDITOR', 'CHART', 'FILEPICKER',
     'FOLDERPICKER', 'COLORPICKER', 'MENUITEM', 'TOOL',
+    'ALERT', 'NOTIFICATION', 'TOOLTIP',
 }
 CONTAINER_KINDS = {
     'LAYOUT', 'PANEL', 'GROUP', 'TABCONTROL', 'SPLITTER', 'ROW', 'COLUMN',
@@ -682,6 +683,10 @@ class Parser:
             u = t.value.upper()
             is_child = (u in CONTAINER_KINDS or
                         (u in WIDGET_KINDS and is_container))
+            if u in WIDGET_KINDS and not is_attr_for(kind, u) and \
+                    not is_container and u != kind:
+                self.error("Widget '%s' cannot be nested inside widget '%s'"
+                           % (u, kind))
             if is_child:
                 self.advance()
                 args = []

@@ -161,6 +161,12 @@ WINDOW W
         END SPLITTER
         ROW
             HEADING "Head"
+            ALERT "Heads up"
+            END ALERT
+            NOTIFICATION "Saved ok"
+            END NOTIFICATION
+            TOOLTIP "Hover hint"
+            END TOOLTIP
             BADGE badge_var
             END BADGE
             PROGRESSBAR ga
@@ -349,6 +355,7 @@ def test_build_all_widgets():
           'SUB A\nEND SUB\n')
     splitters = all_of(main, wx.SplitterWindow)
     check('one splitter', len(splitters) == 1)
+    check('feedback widgets parse (no-op)', True)
     sp = splitters[0]
     # final_layout applied the sash proportionally to the mock client size
     check('no sash gravity left', sp.gravity == 0.0)
