@@ -1,90 +1,87 @@
 ' =============================================================
 ' benchmark.bas — QBX performance suite
-' Measures time spent on each core task and the whole program.
+' Timing via Python's time module (IMPORT), per-task report
+' plus a grand total.
 ' Run:  python -m qbx benchmark.bas
 ' =============================================================
 
-DIM total AS FLOAT = TIMER()
+IMPORT time
 
-' ---- helper: report one task's time ------------------------------------
+DIM total AS FLOAT = time.perf_counter()
 
-SUB REPORT(taskname AS STRING, t0 AS FLOAT)
-    DIM el AS FLOAT = TIMER() - t0
-    PRINT "  " + taskname + ": " + TOSTRING(ROUND(el * 1000, 2)) + " ms"
-END SUB
+' ---- task 1: integer arithmetic (200k adds) -----------------------------
 
-' ---- task 1: integer arithmetic ----------------------------------------
-
-t0 = TIMER()
+t0 = time.perf_counter()
 DIM s AS FLOAT = 0
 FOR i = 1 TO 200000
     s = s + i % 7
 NEXT
-REPORT("int arithmetic   (200k adds)", t0)
+PRINT "  int arithmetic   (200k adds): " + TOSTRING(ROUND((time.perf_counter() - t0) * 1000, 2)) + " ms"
 
-' ---- task 2: floating-point math ---------------------------------------
+' ---- task 2: floating-point math (100k muls) ----------------------------
 
-t0 = TIMER()
+t0 = time.perf_counter()
 DIM f AS FLOAT = 1.0
 FOR i = 1 TO 100000
     f = f * 1.0000001 + 0.5
 NEXT
-REPORT("float math      (100k muls)", t0)
+PRINT "  float math      (100k muls): " + TOSTRING(ROUND((time.perf_counter() - t0) * 1000, 2)) + " ms"
 
-' ---- task 3: string building -------------------------------------------
+' ---- task 3: string building (5k concats) -------------------------------
 
-t0 = TIMER()
+t0 = time.perf_counter()
 DIM acc AS STRING = ""
 FOR i = 1 TO 5000
     acc = acc + "x"
 NEXT
-REPORT("string building (5k concats)", t0)
+PRINT "  string building (5k concats): " + TOSTRING(ROUND((time.perf_counter() - t0) * 1000, 2)) + " ms"
 
-' ---- task 4: list operations -------------------------------------------
+' ---- task 4: list adds (50k) --------------------------------------------
 
 DIM lst AS LIST = []
-t0 = TIMER()
+t0 = time.perf_counter()
 FOR i = 1 TO 50000
     lst.ADD(i)
 NEXT
-REPORT("list adds       (50k)", t0)
+PRINT "  list adds       (50k): " + TOSTRING(ROUND((time.perf_counter() - t0) * 1000, 2)) + " ms"
 
-t0 = TIMER()
+' ---- task 5: list iteration (50k) ---------------------------------------
+
+t0 = time.perf_counter()
 DIM sum AS FLOAT = 0
 FOR EACH v IN lst
     sum = sum + v
 NEXT
-REPORT("list iteration  (50k)", t0)
+PRINT "  list iteration  (50k): " + TOSTRING(ROUND((time.perf_counter() - t0) * 1000, 2)) + " ms"
 
-' ---- task 5: dict operations -------------------------------------------
+' ---- task 6: dict inserts + lookups (20k each) --------------------------
 
 DIM d AS DICT = {}
-t0 = TIMER()
+t0 = time.perf_counter()
 FOR i = 1 TO 20000
     d["k" + TOSTRING(i)] = i
 NEXT
-REPORT("dict inserts    (20k)", t0)
+PRINT "  dict inserts    (20k): " + TOSTRING(ROUND((time.perf_counter() - t0) * 1000, 2)) + " ms"
 
-t0 = TIMER()
+t0 = time.perf_counter()
 DIM hits AS INT = 0
 FOR i = 1 TO 20000
     IF d["k" + TOSTRING(i)] != NULL THEN hits = hits + 1
 NEXT
-REPORT("dict lookups    (20k)", t0)
+PRINT "  dict lookups    (20k): " + TOSTRING(ROUND((time.perf_counter() - t0) * 1000, 2)) + " ms"
 
-' ---- task 6: function calls --------------------------------------------
+' ---- task 7: function-call overhead (recursive FIB 18) ------------------
 
 FUNCTION FIB(n AS INT) AS INT
     IF n < 2 THEN RETURN n
     RETURN FIB(n - 1) + FIB(n - 2)
 END FUNCTION
 
-t0 = TIMER()
+t0 = time.perf_counter()
 DIM r AS INT = FIB(18)
-REPORT("recursion       (FIB 18)", t0)
+PRINT "  recursion       (FIB 18): " + TOSTRING(ROUND((time.perf_counter() - t0) * 1000, 2)) + " ms"
 
 ' ---- whole program ------------------------------------------------------
 
-DIM grand AS FLOAT = TIMER() - total
 PRINT ""
-PRINT "TOTAL: " + TOSTRING(ROUND(grand * 1000, 2)) + " ms"
+PRINT "TOTAL: " + TOSTRING(ROUND((time.perf_counter() - total) * 1000, 2)) + " ms"
