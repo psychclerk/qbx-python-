@@ -303,6 +303,9 @@ class _Builder:
             w, h = (640, 480) if wdef.is_dialog else (800, 600)
         frame.SetClientSize(frame.FromDIP(wx.Size(w, h)))
         panel = wx.Panel(frame)
+        outer = wx.BoxSizer(wx.VERTICAL)
+        outer.Add(panel, 1, wx.EXPAND)
+        frame.SetSizer(outer)
         sizer = wx.BoxSizer(wx.VERTICAL)
         panel.SetSizer(sizer)
         for child in node.children:
@@ -322,7 +325,10 @@ class _Builder:
                 event.Skip()
 
         frame.Bind(wx.EVT_CLOSE, on_close)
-        status_var = self.attr(node, 'STATUSBAR')
+        st_e = node.attrs.get('STATUSBAR')
+        status_var = None
+        if st_e is not None and st_e.kind == 'Var':
+            status_var = st_e.name
         if status_var:
             sb = frame.CreateStatusBar()
             builder = self
@@ -679,6 +685,8 @@ class _Builder:
                     items = [self.disp(x) for x in v.items]
             ctrl = wx.ListBox(parent, choices=[str(x) for x in items])
             onchange = self.handler(node, 'ONCHANGE')
+            dynamic = items_e is not None and items_e.kind == 'Var'
+            seen = {'sig': None}
 
             def write(event, ctrl=ctrl, name=name, onchange=onchange):
                 sel = ctrl.GetStringSelection()
@@ -688,9 +696,22 @@ class _Builder:
                     onchange(event)
             ctrl.Bind(wx.EVT_LISTBOX, write)
 
-            def refresh(ctrl=ctrl, name=name, builder=self):
+            def refresh(ctrl=ctrl, name=name, items_e=items_e,
+                        dynamic=dynamic, seen=seen, builder=self):
+                if dynamic:
+                    v = builder.get_var(items_e.name, None)
+                    cur = [builder.disp(x) for x in v.items] \
+                        if isinstance(v, QList) else []
+                    sig = '|'.join(cur)
+                    if sig != seen['sig']:
+                        seen['sig'] = sig
+                        sel = ctrl.GetStringSelection()
+                        ctrl.Set(cur)
+                        if sel in cur:
+                            ctrl.SetStringSelection(sel)
                 sel = builder.disp(builder.get_var(name, ''))
-                if sel and ctrl.GetStringSelection() != sel and sel in ctrl.GetItems():
+                if sel and ctrl.GetStringSelection() != sel and \
+                        sel in ctrl.GetItems():
                     ctrl.SetStringSelection(sel)
             self.refreshers.append(refresh)
             ctrl.SetMinSize(ctrl.FromDIP(wx.Size(180, 100)))
@@ -914,11 +935,26 @@ class _Builder:
                     onchange(event)
             ctrl.Bind(stc.EVT_STC_CHANGE, write)
 
-            def refresh(ctrl=ctrl, name=name, builder=builder):
+            line_e = node.attrs.get('LINEVAR')
+            line_var = line_e.name if line_e is not None and \
+                line_e.kind == 'Var' else None
+            state = {'last': -1}
+
+            def refresh(ctrl=ctrl, name=name, builder=builder,
+                        line_var=line_var, state=state):
                 v = str(builder.get_var(name, '') or '')
                 if ctrl.GetText() != v:
                     ctrl.SetText(v)
                     ctrl.Colourise(0, -1)
+                if line_var:
+                    try:
+                        ln = int(builder.get_var(line_var, -1))
+                    except (TypeError, ValueError):
+                        return
+                    if ln >= 1 and ln != state['last']:
+                        state['last'] = ln
+                        ctrl.GotoLine(min(ln, ctrl.GetLineCount()) - 1)
+                        ctrl.SetFocus()
             self.refreshers.append(refresh)
             return ctrl, 1, True
         if k == 'TREEVIEW':
