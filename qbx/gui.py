@@ -1282,36 +1282,75 @@ class _Builder:
             return self.build_tableview(parent, node)
         if k == 'LISTVIEW':
             name = self.bind_name(node)
-            lb = wx.ListBox(parent)
+            lbl = str(self.attr(node, 'LABEL', '') or 'Items')
+            lc = wx.ListCtrl(parent, style=wx.LC_REPORT | wx.LC_SINGLE_SEL)
             sel_e = node.attrs.get('SEL')
             sel_var = sel_e.name if (sel_e is not None and
                                      sel_e.kind == 'Var') else None
             onchange = self.handler(node, 'ONCHANGE')
             builder = self
+            row_map = []
 
-            def on_select(event, lb=lb, builder=builder, sel_var=sel_var,
-                          onchange=onchange):
+            def on_select(event, lc=lc, builder=builder, sel_var=sel_var,
+                          onchange=onchange, row_map=row_map):
+                idx = lc.GetFirstSelected()
+                sel = row_map[idx] if idx != -1 and idx < len(row_map) \
+                    else None
                 if sel_var:
-                    builder.set_module_var(sel_var,
-                                           lb.GetStringSelection() or '')
+                    builder.set_module_var(sel_var, sel)
                 if onchange:
                     onchange(event)
 
-            lb.Bind(wx.EVT_LISTBOX, on_select)
+            lc.Bind(wx.EVT_LIST_ITEM_SELECTED, on_select)
+            lc.Bind(wx.EVT_LIST_ITEM_DESELECTED, on_select)
 
-            def refresh(lb=lb, name=name, builder=builder, sel_var=sel_var):
+            def refresh(lc=lc, name=name, lbl=lbl, builder=builder,
+                        sel_var=sel_var, row_map=row_map):
                 v = builder.get_var(name, None)
-                items = [builder.disp(x) for x in
-                         (v.items if isinstance(v, QList) else [])]
-                lb.Set(items)
-                if sel_var:
-                    cur = str(builder.get_var(sel_var, '') or '')
-                    if cur and cur in items:
-                        lb.SetSelection(items.index(cur))
+                rows = v.items if isinstance(v, QList) else []
+                rows = [r for r in rows]
+                cols = []
+                if rows and isinstance(rows[0], QDict):
+                    cols = list(rows[0].data.keys())
+                elif rows and isinstance(rows[0], dict):
+                    cols = list(rows[0].keys())
+                keep = str(builder.get_var(sel_var, '')) \
+                    if sel_var else ''
+                lc.ClearAll()
+                if not cols:
+                    lc.InsertColumn(0, lbl)
+                    lc.SetColumnWidth(0, lc.FromDIP(240))
+                else:
+                    for ci, c in enumerate(cols):
+                        lc.InsertColumn(ci, str(c))
+                        lc.SetColumnWidth(ci, lc.FromDIP(140))
+                row_map[:] = rows
+                for r in rows:
+                    data = r.data if isinstance(r, QDict) else \
+                        (r if isinstance(r, dict) else {})
+                    if cols:
+                        vals = [builder.disp(data.get(c, ''))
+                                for c in cols]
+                    else:
+                        vals = [builder.disp(r)]
+                    idx = lc.InsertItem(lc.GetItemCount(),
+                                        vals[0] if vals else '')
+                    for ci in range(1, len(vals)):
+                        lc.SetItem(idx, ci, vals[ci])
+                if keep:
+                    for i, r in enumerate(rows):
+                        data = r.data if isinstance(r, QDict) else \
+                            (r if isinstance(r, dict) else {})
+                        first = builder.disp(data.get(cols[0], '')) \
+                            if cols else builder.disp(r)
+                        if first == keep:
+                            lc.Select(i)
+                            break
             self.refreshers.append(refresh)
             refresh()
-            lb.SetMinSize(lb.FromDIP(wx.Size(220, 120)))
-            return self.wrap(parent, node, lb, 1, True)
+            lc.SetMinSize(lc.FromDIP(wx.Size(260, 120)))
+            return self.wrap(parent, node, lc, 1, True)
+
         if k == 'CHART':
             name = self.bind_name(node)
             panel = wx.ChartPanel(parent) if hasattr(wx, 'ChartPanel') \
@@ -1911,3 +1950,4 @@ class _DummyNode:
 
 
 _DUMMY = _DummyNode()
+

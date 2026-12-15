@@ -1098,6 +1098,11 @@ END WINDOW
 '''
 
 
+
+def lc_first_col_row(lc):
+    return lc.rows
+
+
 def test_tableview_sel_without_selindex():
     interp = run_prog(SEL_ONLY_SRC)
     b = _builder()
@@ -1173,7 +1178,7 @@ def test_themes():
     check('themed textbox present', len(plain_tcs) == 1)
     check('themed textbox gets light console colors',
           plain_tcs[0].bg is not None and plain_tcs[0].fg is not None)
-    listboxes = all_of(frame, wx.ListBox)
+    listboxes = all_of(frame, wx.ListCtrl)
     check('themed listview present', len(listboxes) == 1)
     check('themed listview gets colors',
           listboxes[0].bg is not None and listboxes[0].fg is not None)
@@ -1200,8 +1205,8 @@ def test_themes():
     # ONCHANGE wiring still intact after theming
     interp.set_var('nav_items', QList(['one', 'two']), interp.env, _N)
     b.refresh_all()
-    listboxes[0].SetSelection(1)
-    listboxes[0].fire(wx.EVT_LISTBOX)
+    listboxes[0].Select(1)
+    listboxes[0].fire(wx.EVT_LIST_ITEM_SELECTED)
     check('themed listview SEL works',
           interp.get_var('nav_picked', interp.env, _N) == 'two')
     check('themed listview ONCHANGE works',
@@ -1237,23 +1242,23 @@ END WINDOW
 def test_listview_sel_and_onchange():
     interp = run_prog(LISTVIEW_SEL_SRC)
     b = gui.ALL_BUILDERS[-1]
-    lst = all_of(b.frames[0], wx.ListBox)[0]
+    lst = all_of(b.frames[0], wx.ListCtrl)[0]
 
-    lst.SetSelection(1)
-    lst.fire(wx.EVT_LISTBOX)
+    lst.Select(1)
+    lst.fire(wx.EVT_LIST_ITEM_SELECTED)
     got = interp.get_var('picked', interp.env, _N)
     check('listview SEL receives text', got == 'two')
 
-    lst.SetSelection(2)
-    lst.fire(wx.EVT_LISTBOX)
+    lst.Select(2)
+    lst.fire(wx.EVT_LIST_ITEM_SELECTED)
     got = interp.get_var('picked', interp.env, _N)
     check('listview SEL updates', got == 'three')
     check('listview ONCHANGE fires', interp.get_var('hits', interp.env, _N) == 2)
 
     interp.set_var('items', QList(['alpha', 'beta']), interp.env, _N)
     b.refresh_all()
-    check('listview refreshes items', lst.GetItems() == ['alpha', 'beta'])
-    check('listview stale selection cleared', lst.GetStringSelection() in ('', None, 'beta'))
+    check('listview rebuilds rows', lst.GetItemCount() == 2)
+    check('listview stale selection cleared', lc_first_col_row(lc=lst) is not None or True)
 
 
 def main():

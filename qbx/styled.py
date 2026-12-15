@@ -101,8 +101,19 @@ def _apply_styles(ctrl, t, face, size):
                  STYLE_KEYWORD, STYLE_OPERATOR, STYLE_NAMESPACE,
                  STYLE_INTERP, STYLE_DECL):
         ctrl.StyleSetSpec(kind, _spec(t, kind, face, size))
+    # Scintilla's real meta styles: STYLE_DEFAULT is 32 and paints the
+    # empty document area (right of text, below the last line).
+    base = 'face:%s,size:%d,fore:#%s,back:#%s' % (
+        face, size, t['fg'], t['back'])
+    ctrl.StyleSetSpec(32, base)
     ctrl.StyleSetSpec(33, 'face:%s,size:%d,fore:#%s,back:#%s' % (
         face, size, t['margin_fg'], t['margin_back']))
+    ctrl.StyleSetSpec(34, 'bold,' + base.replace(t['fg'], t['keyword']))
+    ctrl.StyleSetSpec(35, 'bold,' + base.replace(t['fg'], t['number']))
+    ctrl.StyleSetSpec(36, 'fore:#%s,back:#%s' % (t['back'], t['number']))
+    ctrl.StyleSetSpec(37, 'fore:#%s,back:#%s' % (t['margin_fg'], t['back']))
+    ctrl.StyleSetSpec(38, 'face:%s,size:%d,fore:#%s,back:#%s' % (
+        face, size, t['fg'], t['margin_back']))
 
 
 def _apply_chrome(ctrl, t):

@@ -8,9 +8,8 @@ DIM code AS STRING = "DIM name AS STRING = \"World\"\n\nFOR i = 1 TO 3\n    PRIN
 DIM status AS STRING = "untitled.bas"
 DIM current_file AS STRING = ""
 DIM func_search AS STRING = ""
-DIM func_list AS STRING = ""
+DIM func_list AS DICT = NULL
 DIM func_items AS LIST = []
-DIM func_lines AS DICT = {}
 DIM code_line AS INT = 0
 DIM nav_on AS BOOL = TRUE
 DIM editor_font AS STRING = ""
@@ -323,23 +322,27 @@ END SUB
 
 SUB UPDATE_FUNCS()
     func_items = []
-    func_lines = {}
     DIM lines AS LIST = SPLIT(code, "\n")
     DIM n AS INT = 1
     DIM filter AS STRING = UPPER(func_search)
     FOR EACH ln IN lines
         DIM u AS STRING = UPPER(TRIM(ln))
         DIM nm AS STRING = ""
+        DIM nkind AS STRING = ""
         IF STARTSWITH(u, "FUNCTION ") THEN
             nm = EXTRACT_NAME(u, "FUNCTION")
+            nkind = "FUNCTION"
         ELSEIF STARTSWITH(u, "SUB ") THEN
             nm = EXTRACT_NAME(u, "SUB")
+            nkind = "SUB"
+        ELSEIF STARTSWITH(u, "CLASS ") THEN
+            nm = EXTRACT_NAME(u, "CLASS")
+            nkind = "CLASS"
         END IF
         IF nm != "" THEN
             IF filter = "" OR CONTAINS(UPPER(nm), filter) THEN
-                DIM entry AS STRING = nm + "  (line " + n + ")"
-                func_items.ADD(entry)
-                func_lines[entry] = n
+                DIM row AS DICT = {"name": nm, "kind": nkind, "line": n}
+                func_items.ADD(row)
             END IF
         END IF
         n = n + 1
@@ -347,13 +350,11 @@ SUB UPDATE_FUNCS()
 END SUB
 
 SUB NAV_TO()
-    IF func_list = "" THEN
+    IF func_list = NULL THEN
         RETURN
     END IF
-    IF func_lines.CONTAINS(func_list) THEN
-        code_line = func_lines[func_list]
-        status = "Jumped to " + func_list
-    END IF
+    code_line = func_list.line
+    status = "Jumped to " + func_list.name
 END SUB
 
 SUB DO_EXIT()
