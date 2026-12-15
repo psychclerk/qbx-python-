@@ -111,6 +111,26 @@ CATCH e
     PRINT "caught: " + e
 END TRY
 PRINT SYSTEM.CAPTURE("OFF")
+
+IMPORT json
+PRINT json.DUMPS([1, 2, 3])
+DIM parsed = json.LOADS("{""n"": 7}")
+PRINT parsed.n
+FOR EACH k IN parsed.KEYS()
+    PRINT "key " + k
+NEXT
+
+FROM math IMPORT sqrt
+PRINT sqrt(81)
+
+IMPORT qbx as Q
+PRINT Q
+
+TRY
+    IMPORT no_such_module_xyz
+CATCH e
+    PRINT "import caught"
+END TRY
 '''
 
 
@@ -128,6 +148,8 @@ def main():
         'TRUE', 'TRUE', '1', '3',
         'TRUE', '[SHOWDIALOG] Nope (headless)',
         'got: 42', 'caught: Undefined variable',
+        '[1, 2, 3]', '7', 'key n', '3', '<module qbx>',
+        'import caught',
     ]
     missing = [e for e in expected if e not in out]
     print(out)

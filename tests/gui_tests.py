@@ -65,6 +65,8 @@ DIM code_line AS INT = 0
 DIM items AS LIST = ["one", "two", "three"]
 DIM status AS STRING = "stat"
 DIM chart AS DICT
+DIM web_url AS STRING = "https://example.com"
+DIM md_text AS STRING = "# Title\\nSome **bold** text.\\n"
 
 WINDOW W
     TITLE "All Widgets"
@@ -184,6 +186,15 @@ WINDOW W
             END FOLDERPICKER
             COLORPICKER cpath
             END COLORPICKER
+            WEBVIEW web_url
+                URL "https://example.com"
+                EXPAND TRUE
+            END WEBVIEW
+            MARKDOWN md_text
+                EXPAND TRUE
+            END MARKDOWN
+            HTMLVIEW web_url
+            END HTMLVIEW
             BUTTON "Go"
                 ONCLICK BTN_ACT()
             END BUTTON
@@ -322,7 +333,7 @@ def test_build_all_widgets():
     check('fallback bitmap for missing icon file',
           main.toolbar.tools[1][2].source.startswith('art:'))
     textboxes = all_of(main, wx.TextCtrl)
-    check('text controls built', len(textboxes) == 4,
+    check('text controls built', len(textboxes) == 5,
           'got %d' % len(textboxes))
     spinners = all_of(main, wx.SpinCtrl)
     check('spin ctrls built', len(spinners) == 2)
@@ -351,12 +362,20 @@ def test_build_all_widgets():
     trees = all_of(main, wx.TreeCtrl)
     check('treeview built with items', trees and len(trees[0].items) == 4)
     editors = all_of(main, wx.StyledTextCtrl)
-    check('code editor text', editors and editors[0].GetValue() ==
+    codeed = [e for e in editors if e.GetValue().startswith('SUB A')]
+    check('code editor text', codeed and codeed[0].GetValue() ==
           'SUB A\nEND SUB\n')
+    webs = all_of(main, wxmock.WebView)
+    check('webview loads URL', webs and webs[0].url == 'https://example.com')
+    check('htmlview uses webview when available', len(webs) == 2)
+    htmls = all_of(main, wxmock.HtmlWindow)
+    check('markdown preview is html window', len(htmls) == 1)
+    check('markdown preview rendered', any('<h1>' in h.page and
+          '<strong>bold</strong>' in h.page for h in htmls))
     splitters = all_of(main, wx.SplitterWindow)
-    check('one splitter', len(splitters) == 1)
+    check('two splitters (layout + markdown)', len(splitters) == 2)
     check('feedback widgets parse (no-op)', True)
-    sp = splitters[0]
+    sp = [s for s in splitters if s.sash == 500][0]
     # final_layout applied the sash proportionally to the mock client size
     check('no sash gravity left', sp.gravity == 0.0)
     frac = sp.sash / float(sp.GetClientSize().y)
@@ -489,7 +508,8 @@ def test_events():
     # LINEVAR jump
     interp.set_var('code_line', 2, interp.env, _N)
     b.refresh_all()
-    ed = all_of(main, wx.StyledTextCtrl)[0]
+    ed = [e for e in all_of(main, wx.StyledTextCtrl)
+          if e.GetValue().startswith('SUB A')][0]
     check('LINEVAR jumps to line', ed.goto_line == 1)
 
     return interp, b

@@ -2,6 +2,7 @@
 import sys
 from .runtime import (QBXError, QList, QDict, QFunction, QInstance, QClass,
                       Namespace, Builtin, Env, ReturnSignal, ExitSignal,
+                      PyVal, wrap_py, unwrap_qbx,
                       type_name, to_display, truthy, values_equal)
 from .builtins import install_builtins
 
@@ -21,6 +22,7 @@ class BoundMethod:
 
 
 _NO_FIELD = object()
+_PY_MISSING = object()
 
 
 def coerce(value, typ, node):
@@ -149,11 +151,66 @@ class Interpreter:
         elif k == 'ClassDef':
             self.classes[node.name.upper()] = QClass(
                 node.name, node.fields, node.field_types, node.methods, node.ctor)
+        elif k == 'Import':
+            self.do_import(node, env)
+        elif k == 'FromImport':
+            self.do_from_import(node, env)
         elif k == 'Window':
             self.windows.append(node)
         else:
             raise QBXError('RuntimeError', 'Unknown statement %r' % k,
                            node.line, node.col, self.filename)
+
+    def do_import(self, node, env):
+        import importlib
+        try:
+            mod = importlib.import_module(node.module)
+        except Exception as e:
+            raise QBXError('ImportError',
+                           "Cannot import module '%s': %s"
+                           % (node.module, e), node.line, node.col,
+                           self.filename)
+        name = node.alias or node.module.split('.')[-1]
+        env.declare(name, PyVal(mod), None)
+
+    def do_from_import(self, node, env):
+        import importlib
+        try:
+            mod = importlib.import_module(node.module)
+        except Exception as e:
+            raise QBXError('ImportError',
+                           "Cannot import module '%s': %s"
+                           % (node.module, e), node.line, node.col,
+                           self.filename)
+        for item, alias in node.items:
+            val = getattr(mod, item, _PY_MISSING)
+            if val is _PY_MISSING:
+                raise QBXError('ImportError',
+                               "Module '%s' has no attribute '%s'."
+                               % (node.module, item), node.line, node.col,
+                               self.filename)
+            env.declare(alias or item, wrap_py(val), None)
+
+    def call_py(self, fn, args, node):
+        pyargs = [unwrap_qbx(a) for a in args]
+        try:
+            result = fn(*pyargs)
+        except QBXError:
+            raise
+        except Exception as e:
+            raise QBXError(type(e).__name__, str(e) or type(e).__name__,
+                           getattr(node, 'line', None),
+                           getattr(node, 'col', None), self.filename)
+        return wrap_py(result)
+
+    def py_attr(self, base, name, node):
+        for attr in (name, name.lower()):
+            v = getattr(base.obj, attr, _PY_MISSING)
+            if v is not _PY_MISSING:
+                return wrap_py(v)
+        raise QBXError('NameError', "%s has no attribute '%s'." %
+                       (type_name(base), name), node.line, node.col,
+                       self.filename)
 
     def do_dim(self, node, env):
         if node.global_ and env.kind != 'module':
@@ -234,6 +291,14 @@ class Interpreter:
                 base.data[t.name] = value
             elif isinstance(base, QInstance):
                 base.fields[t.name] = value
+            elif isinstance(base, PyVal):
+                try:
+                    setattr(base.obj, t.name, unwrap_qbx(value))
+                except AttributeError as e:
+                    raise QBXError('AssignmentError',
+                                   "Cannot set '%s' on %s: %s"
+                                   % (t.name, type_name(base), e),
+                                   node.line, node.col, self.filename)
             else:
                 raise QBXError('TypeError', 'Cannot set member %r on %s.'
                                % (t.name, type_name(base)), node.line, node.col)
@@ -268,6 +333,13 @@ class Interpreter:
             seq = list(it.data.keys())
         elif isinstance(it, str):
             seq = list(it)
+        elif isinstance(it, PyVal):
+            try:
+                seq = [wrap_py(x) for x in iter(unwrap_qbx(it))]
+            except TypeError:
+                raise QBXError('TypeError', '%s is not iterable.'
+                               % type_name(it), node.line, node.col,
+                               self.filename)
         else:
             raise QBXError('TypeError', 'FOR EACH requires LIST, DICT or STRING, got %s.'
                            % type_name(it), node.line, node.col)
@@ -502,6 +574,8 @@ class Interpreter:
         if isinstance(base, QClass):
             raise QBXError('NameError', "Class '%s' has no static member '%s'."
                            % (base.name, name), node.line, node.col, self.filename)
+        if isinstance(base, PyVal):
+            return self.py_attr(base, name, node)
         raise QBXError('TypeError', 'Value of type %s has no members.'
                        % type_name(base), node.line, node.col, self.filename)
 
@@ -521,6 +595,17 @@ class Interpreter:
                     return base.data[k]
             raise QBXError('NameError', "Key '%s' not found." % key,
                            node.line, node.col, self.filename)
+        if isinstance(base, PyVal):
+            getter = getattr(base.obj, '__getitem__', None)
+            if getter is None:
+                raise QBXError('TypeError', 'Cannot index into %s.'
+                               % type_name(base), node.line, node.col,
+                               self.filename)
+            try:
+                return wrap_py(getter(unwrap_qbx(idx)))
+            except Exception as e:
+                raise QBXError('IndexError', str(e) or type(e).__name__,
+                               node.line, node.col, self.filename)
         if isinstance(base, str):
             i = int(idx)
             if i < 0 or i >= len(base):
@@ -546,6 +631,11 @@ class Interpreter:
                 return val.fn(self, node, args)
             if isinstance(val, BoundMethod):
                 return self.call_method(val.inst, val.fn, args)
+            if isinstance(val, PyVal):
+                if callable(val.obj):
+                    return self.call_py(val.obj, args, node)
+                raise QBXError('TypeError', "'%s' is not callable." % f.name,
+                               node.line, node.col, self.filename)
             raise QBXError('NameError', "'%s' is not a function." % f.name,
                            node.line, node.col, self.filename)
         if f.kind == 'Member':
@@ -568,6 +658,21 @@ class Interpreter:
                     return fn(self, node, args)
                 raise QBXError('NameError', "Undefined function '%s.%s'." %
                                (base.name, name), node.line, node.col, self.filename)
+            if isinstance(base, PyVal):
+                obj = base.obj
+                fn = _PY_MISSING
+                for attr in (name, name.lower()):
+                    fn = getattr(obj, attr, _PY_MISSING)
+                    if fn is not _PY_MISSING:
+                        break
+                if fn is _PY_MISSING:
+                    raise QBXError('NameError', "%s has no attribute '%s'." %
+                                   (type_name(base), name), node.line,
+                                   node.col, self.filename)
+                if not callable(fn):
+                    raise QBXError('TypeError', "'%s' is not callable." % name,
+                                   node.line, node.col, self.filename)
+                return self.call_py(fn, args, node)
             raise QBXError('TypeError', "Cannot call method '%s' on %s."
                            % (name, type_name(base)), node.line, node.col,
                            self.filename)

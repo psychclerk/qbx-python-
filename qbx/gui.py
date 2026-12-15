@@ -1004,10 +1004,100 @@ class _Builder:
             return ctrl, 1, True
         if k == 'TREEVIEW':
             return self.build_treeview(parent, node)
+        if k in ('WEBVIEW', 'HTMLVIEW'):
+            return self.build_webview(parent, node)
+        if k == 'MARKDOWN':
+            return self.build_markdown(parent, node)
         if k in ('ALERT', 'NOTIFICATION', 'TOOLTIP'):
             return None
         raise QBXError('SyntaxError', 'Unknown widget %r.' % k,
                        node.line, node.col)
+
+    def build_webview(self, parent, node):
+        name = self.bind_name(node)
+        try:
+            import wx.html2 as html2
+            ctrl = html2.WebView.New(parent)
+            is_web = True
+        except Exception:
+            import wx.html as html
+            ctrl = html.HtmlWindow(parent)
+            is_web = False
+        state = {'last': None}
+
+        def load(val, ctrl=ctrl, is_web=is_web, state=state):
+            s = str(val or '')
+            if not s:
+                return
+            if s == state['last']:
+                return
+            state['last'] = s
+            try:
+                if s.lstrip().startswith('<'):
+                    if is_web:
+                        ctrl.SetPage(s, '')
+                    else:
+                        ctrl.SetPage(s)
+                else:
+                    if is_web:
+                        ctrl.LoadURL(s)
+                    else:
+                        ctrl.LoadPage(s)
+            except Exception:
+                pass
+
+        url = self.attr(node, 'URL')
+        if url is not None:
+            load(url)
+        builder = self
+
+        def refresh(ctrl=ctrl, name=name, builder=builder, load=load):
+            v = builder.get_var(name, None)
+            if v is not None:
+                load(v)
+        self.refreshers.append(refresh)
+        return self.wrap(parent, node, ctrl, 1, True)
+
+    def build_markdown(self, parent, node):
+        name = self.bind_name(node)
+        import wx.html as html
+        from .markdown import to_html
+        from .styled import configure_qbx_stc
+        import wx.stc as stc
+        splitter = wx.SplitterWindow(parent)
+        editor = stc.StyledTextCtrl(splitter)
+        configure_qbx_stc(editor)
+        preview = html.HtmlWindow(splitter)
+        splitter.SplitVertically(editor, preview)
+        splitter.SetSashPosition(splitter.FromDIP(320))
+        splitter.SetMinimumPaneSize(splitter.FromDIP(120))
+        text = str(self.get_var(name, '') or '')
+        editor.SetText(text)
+        preview.SetPage(to_html(text))
+        onchange = self.handler(node, 'ONCHANGE')
+        builder = self
+
+        def write(event, editor=editor, name=name, onchange=onchange,
+                  builder=builder):
+            if builder._updating:
+                return
+            builder.set_var(name, editor.GetText())
+            preview.SetPage(to_html(editor.GetText()))
+            if onchange:
+                onchange(event)
+        editor.Bind(stc.EVT_STC_CHANGE, write)
+
+        def refresh(editor=editor, preview=preview, name=name,
+                    builder=builder):
+            v = str(builder.get_var(name, '') or '')
+            if editor.GetText() != v:
+                editor.SetText(v)
+                preview.SetPage(to_html(v))
+        self.refreshers.append(refresh)
+        tt = self.attr(node, 'TOOLTIP')
+        if tt is not None:
+            editor.SetToolTip(str(tt))
+        return splitter, 1, True
 
     def build_textlike(self, parent, node, k):
         name = self.bind_name(node)

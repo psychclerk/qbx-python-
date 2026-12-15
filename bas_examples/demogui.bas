@@ -25,6 +25,9 @@ DIM selected_row AS DICT = NULL
 DIM org_tree AS DICT = {"Company": {"Engineering": {"IDE": "QBX IDE", "Runtime": "Interpreter"}, "Sales": {"West": 12, "East": 8}}}
 DIM code AS STRING = "DIM name AS STRING = \"World\"\nPRINT \"Hello \" + name\n"
 DIM selected_node AS STRING = ""
+DIM web_url AS STRING = "https://example.com"
+DIM doc_html AS STRING = "<h2>HTML view</h2><p>Raw <b>HTML</b> rendered by HTMLVIEW.</p><p>Set the URL box on the left and the WEBVIEW follows.</p>"
+DIM md_text AS STRING = "# QBX Markdown\n\nThis editor renders **bold**, *italic* and `code` live.\n\n- Lists work\n- So do [links](https://example.com)\n\n## Headings\n\nWrite on the left, read on the right.\n"
 
 WINDOW Main
     TITLE "QBX GUI Elements Demo"
@@ -176,8 +179,8 @@ WINDOW Main
                         EXPAND TRUE
                     END TABLEVIEW
                     LISTVIEW team
+                        EXPAND TRUE
                     END LISTVIEW
-                    EXPAND TRUE
                 END LAYOUT
             END TAB
             TAB "Tree & Code"
@@ -188,6 +191,27 @@ WINDOW Main
                     CODEEDITOR code
                         LABEL "QBX source"
                     END CODEEDITOR
+                END SPLITTER
+            END TAB
+            TAB "Web & Markdown"
+                SPLITTER HORIZONTAL
+                    LAYOUT VERTICAL
+                        TEXTBOX web_url
+                            EXPAND TRUE
+                            LABEL "URL (type and press Enter)"
+                        END TEXTBOX
+                        WEBVIEW web_url
+                            EXPAND TRUE
+                        END WEBVIEW
+                    END LAYOUT
+                    LAYOUT VERTICAL
+                        HTMLVIEW doc_html
+                            EXPAND TRUE
+                        END HTMLVIEW
+                        MARKDOWN md_text
+                            EXPAND TRUE
+                        END MARKDOWN
+                    END LAYOUT
                 END SPLITTER
             END TAB
             TAB "Chart"

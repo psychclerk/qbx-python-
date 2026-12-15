@@ -8,7 +8,7 @@ WIDGET_KINDS = {
     'BUTTON', 'SLIDER', 'IMAGE', 'PROGRESSBAR', 'BADGE', 'TABLEVIEW',
     'LISTVIEW', 'TREEVIEW', 'CODEEDITOR', 'CHART', 'FILEPICKER',
     'FOLDERPICKER', 'COLORPICKER', 'MENUITEM', 'TOOL',
-    'ALERT', 'NOTIFICATION', 'TOOLTIP',
+    'ALERT', 'NOTIFICATION', 'TOOLTIP', 'WEBVIEW', 'HTMLVIEW', 'MARKDOWN',
 }
 CONTAINER_KINDS = {
     'LAYOUT', 'PANEL', 'GROUP', 'TABCONTROL', 'SPLITTER', 'ROW', 'COLUMN',
@@ -22,7 +22,7 @@ ATTR_NAMES = {
     'ENABLED', 'FLEX', 'SPAN', 'ICON', 'ORIENTATION',
     'SEL', 'SELINDEX',
     'EXPAND', 'ICON', 'HIDDEN', 'WILDCARD', 'PROMPT',
-    'SASHPOS', 'STATUSBAR',
+    'SASHPOS', 'STATUSBAR', 'URL',
     'LINEVAR',
 }
 
@@ -167,6 +167,40 @@ class Parser:
                 while self.accept(','):
                     exprs.append(self.parse_expr())
             return Node('Print', tok.line, tok.col, exprs=exprs)
+        if u == 'IMPORT':
+            tok = self.advance()
+            parts = [self.expect(kind='NAME').value]
+            while self.peek().kind == 'OP' and self.peek().value == '.':
+                self.advance()
+                parts.append(self.expect(kind='NAME').value)
+            alias = None
+            if self.peek().kind == 'NAME' and self.peek().value.upper() == 'AS':
+                self.advance()
+                alias = self.expect(kind='NAME').value
+            return Node('Import', tok.line, tok.col,
+                        module='.'.join(parts), alias=alias)
+        if u == 'FROM':
+            tok = self.advance()
+            parts = [self.expect(kind='NAME').value]
+            while self.peek().kind == 'OP' and self.peek().value == '.':
+                self.advance()
+                parts.append(self.expect(kind='NAME').value)
+            kw = self.expect(kind='NAME')
+            if kw.value.upper() != 'IMPORT':
+                self.error("Expected IMPORT after module name in FROM")
+            items = []
+            while True:
+                item = self.expect(kind='NAME').value
+                alias = None
+                if self.peek().kind == 'NAME' and \
+                        self.peek().value.upper() == 'AS':
+                    self.advance()
+                    alias = self.expect(kind='NAME').value
+                items.append((item, alias))
+                if not self.accept(','):
+                    break
+            return Node('FromImport', tok.line, tok.col,
+                        module='.'.join(parts), items=items)
         if u == 'CALL':
             self.advance()
             expr = self.parse_expr(allow_eq=False)

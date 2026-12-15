@@ -77,6 +77,39 @@ class Builtin:
         self.fn = fn
 
 
+class PyVal:
+    """A Python object (module, class, callable or instance) usable from QBX."""
+    __slots__ = ('obj', 'label')
+
+    def __init__(self, obj, label=None):
+        self.obj = obj
+        self.label = label
+
+
+def wrap_py(v):
+    """Convert a plain Python value into its QBX representation."""
+    if v is None or isinstance(v, (bool, int, float, str, QList, QDict,
+                                   QInstance, QFunction, Builtin, Namespace,
+                                   PyVal)):
+        return v
+    if isinstance(v, (list, tuple, set, frozenset)):
+        return QList([wrap_py(x) for x in v])
+    if isinstance(v, dict):
+        return QDict({str(k): wrap_py(x) for k, x in v.items()})
+    return PyVal(v)
+
+
+def unwrap_qbx(v):
+    """Convert a QBX value into a plain Python value for calling out."""
+    if isinstance(v, QList):
+        return [unwrap_qbx(x) for x in v.items]
+    if isinstance(v, QDict):
+        return {k: unwrap_qbx(x) for k, x in v.data.items()}
+    if isinstance(v, PyVal):
+        return v.obj
+    return v
+
+
 class ReturnSignal(Exception):
     def __init__(self, value):
         self.value = value
@@ -126,6 +159,15 @@ def type_name(v):
         return 'DICT'
     if isinstance(v, QInstance):
         return 'CLASS'
+    if isinstance(v, PyVal):
+        import types
+        if isinstance(v.obj, types.ModuleType):
+            return 'MODULE'
+        if isinstance(v.obj, type):
+            return 'PYCLASS'
+        if callable(v.obj):
+            return 'PYFUNC'
+        return 'PYOBJECT'
     return type(v).__name__
 
 
@@ -146,6 +188,16 @@ def to_display(v):
         return '{' + ', '.join('%s: %s' % (k, to_display(x)) for k, x in v.data.items()) + '}'
     if isinstance(v, QInstance):
         return '<%s object>' % v.klass.name
+    if isinstance(v, PyVal):
+        import types
+        if isinstance(v.obj, types.ModuleType):
+            return '<module %s>' % v.obj.__name__
+        if isinstance(v.obj, type):
+            return '<python class %s>' % v.obj.__name__
+        if callable(v.obj):
+            return '<python function %s>' % (
+                getattr(v.obj, '__name__', 'callable'))
+        return '<python %s>' % type(v.obj).__name__
     if isinstance(v, (QFunction, Builtin)):
         return '<function %s>' % v.name
     return str(v)

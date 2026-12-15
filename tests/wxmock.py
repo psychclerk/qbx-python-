@@ -814,6 +814,36 @@ class TextEntryDialog(FileDialog):
         return self.value
 
 
+class HtmlWindow(Widget):
+    def __init__(self, parent=None, **kw):
+        super().__init__(parent)
+        self.page = ''
+        self.url = ''
+
+    def SetPage(self, page, title=''):
+        self.page = str(page)
+
+    def LoadPage(self, url):
+        self.url = str(url)
+
+
+class WebView(Widget):
+    def __init__(self, parent=None, **kw):
+        super().__init__(parent)
+        self.page = ''
+        self.url = ''
+
+    @staticmethod
+    def New(parent=None, url=''):
+        return WebView(parent)
+
+    def SetPage(self, page, title=''):
+        self.page = str(page)
+
+    def LoadURL(self, url):
+        self.url = str(url)
+
+
 class StyledTextCtrl(TextCtrl):
     def __init__(self, parent=None, **kw):
         super().__init__(parent)
@@ -934,6 +964,12 @@ def install():
         setattr(stc, k, MockEvent(k))
     stc.StyledTextCtrl = StyledTextCtrl
 
+    html = types.ModuleType('wx.html')
+    html.HtmlWindow = HtmlWindow
+
+    html2 = types.ModuleType('wx.html2')
+    html2.WebView = WebView
+
     adv = types.ModuleType('wx.adv')
     adv.DatePickerCtrl = DatePickerCtrl
     adv.TimePickerCtrl = TimePickerCtrl
@@ -944,4 +980,8 @@ def install():
     sys.modules['wx'] = wx
     sys.modules['wx.stc'] = stc
     sys.modules['wx.adv'] = adv
+    sys.modules['wx.html'] = html
+    sys.modules['wx.html2'] = html2
+    wx.html = html
+    wx.html2 = html2
     return wx

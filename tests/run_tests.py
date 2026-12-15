@@ -46,6 +46,10 @@ def main():
            cwd_change=True)
     expect('06_stdlib.bas', ['5', '3.57', '12', '1024', 'Ba', 'a|b|c',
                              'Invalid number:', 'Done'])
+    expect('08_python_import.bas',
+           ['3.141592653589793', '12', '3', '[3, 1, 4, 1, 5]', '8', 'QBX',
+            '2', '42', 'a', 'b', 'c', 'Caught: Expecting value:',
+            'apple', 'fig', 'pear', 'Python import demo done'])
     # parse-only for GUI examples (headless run registers windows, no GUI)
     for gui_example in ('07_gui_demo.bas', 'PatientManager.bas', 'demogui.bas', 'qbxide.bas'):
         path = os.path.join(EXAMPLES, gui_example)

@@ -106,6 +106,16 @@ menu and event in one window.
 - SQLite `DB.*` namespace with parameterised queries, transactions,
   BACKUP/RESTORE.
 - Standard library namespaces + bare helpers (`LEN`, `ABS`, `INT_PARSE`, ...).
+- WEBVIEW / HTMLVIEW — embedded browser (wx.html2.WebView) with an
+  wx.html.HtmlWindow fallback; binds to a STRING var holding a URL or raw HTML,
+  or set a static page with `URL "..."`.
+- MARKDOWN — split editor + live HTML preview rendering a STRING var as
+  Markdown (headings, bold/italic, code, lists, quotes, links).
+- Native Python interop: `IMPORT json`, `IMPORT numpy AS np`,
+  `FROM math IMPORT sqrt, pi AS PIE` — modules, classes, callables and values
+  bridge automatically (Python lists/dicts become LIST/DICT, results are
+  wrapped, QBX lists/dicts unwrap when passed in); Python exceptions surface
+  as catchable QBX errors.
 - Errors with `file:line:col` + category; `THROW`, `TRY/CATCH/FINALLY`.
 
 ## Tests
