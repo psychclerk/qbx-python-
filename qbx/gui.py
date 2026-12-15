@@ -521,7 +521,9 @@ class _Builder:
             event.Skip()
 
         frame.Bind(wx.EVT_CLOSE, on_close)
-        frame.Bind(wx.EVT_DESTROY, on_destroyed)
+        destroy_evt = getattr(wx, 'EVT_DESTROY', None)
+        if destroy_evt is not None:
+            frame.Bind(destroy_evt, on_destroyed)
         frame.Bind(wx.EVT_SIZE, lambda event: (self.apply_sashes(),
                                                event.Skip()))
         st_e = node.attrs.get('STATUSBAR')
