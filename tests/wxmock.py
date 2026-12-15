@@ -242,6 +242,8 @@ class Widget:
 
     def Destroy(self):
         self.destroyed = True
+        if self in ALL_FRAMES:
+            ALL_FRAMES.remove(self)
 
 
 FOCUSED = []
@@ -271,9 +273,13 @@ class Sizer:
         pass
 
 
+ALL_FRAMES = []
+
+
 class Frame(Widget):
     def __init__(self, parent=None, title='', **kw):
         super().__init__(parent, title=title)
+        ALL_FRAMES.append(self)
         self.shown = False
         self.menubar = None
         self.toolbar = None
@@ -324,7 +330,10 @@ class Frame(Widget):
 
     def Close(self, force=False):
         self.close_requested = True
-        return self.fire(sys.modules['wx'].EVT_CLOSE)
+        ev = self.fire(sys.modules['wx'].EVT_CLOSE)
+        if ev.skipped and not ev.vetoed:
+            self.Destroy()
+        return ev
 
     def SetTitle(self, t):
         self.title = t
@@ -811,6 +820,10 @@ class App:
     def GetApp():
         return _TheApp.instance
 
+    @staticmethod
+    def GetTopLevelWindows():
+        return list(ALL_FRAMES)
+
 
 def CallAfter(fn):
     if _TheApp.instance:
@@ -846,6 +859,8 @@ class Dialog(Widget):
 
     def Destroy(self):
         self.destroyed = True
+        if self in ALL_FRAMES:
+            ALL_FRAMES.remove(self)
 
 
 class FileDialog:
@@ -1042,6 +1057,7 @@ def install():
         'ColourPickerCtrl': ColourPickerCtrl, 'Size': Size, 'Menu': Menu,
         'CallAfter': CallAfter, 'NewIdRef': NewIdRef, 'MessageBox': MessageBox,
         'GetApp': App.GetApp,
+        'GetTopLevelWindows': App.GetTopLevelWindows,
     }
     for k, v in names.items():
         setattr(wx, k, v)

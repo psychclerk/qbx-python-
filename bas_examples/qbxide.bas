@@ -4,7 +4,7 @@
 '     python -m qbx bas_examples/qbxide.bas
 ' Program output and errors from the Run button go to that terminal.
 
-DIM code AS STRING = "DIM name AS STRING = \"World\"\n\nFOR i = 1 TO 3\n    PRINT \"Hello {{name}} \" + i\nNEXT\n\nPRINT \"Done\"\n"
+DIM code AS STRING = "DIM name AS STRING = \"World\"\n\nFOR i = 1 TO 3\n    PRINT \"Hello \" + name + \" \" + i\nNEXT\n\nPRINT \"Done\"\n"
 DIM status AS STRING = "untitled.bas"
 DIM current_file AS STRING = ""
 DIM func_search AS STRING = ""

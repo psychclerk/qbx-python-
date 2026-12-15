@@ -304,6 +304,19 @@ if wx is not None:
 ALL_BUILDERS = []
 
 
+def _exit_if_no_visible_frames():
+    """Leave the wx main loop when no top-level frame is shown — hidden
+    windows (HIDDEN TRUE, lazy dialogs) must not keep the app alive."""
+    app = wx.GetApp()
+    if app is None:
+        return
+    for w in wx.GetTopLevelWindows():
+        if getattr(w, 'IsShown', lambda: False)() and \
+                getattr(w, 'destroyed', False) is not True:
+            return
+    app.Exit()
+
+
 class _Builder:
     def __init__(self, interp):
         self.interp = interp
@@ -488,8 +501,8 @@ class _Builder:
         def on_close(event, h=close_h):
             if h is not None:
                 h(event)
-            else:
-                event.Skip()
+            event.Skip()
+            wx.CallAfter(_exit_if_no_visible_frames)
 
         frame.Bind(wx.EVT_CLOSE, on_close)
         frame.Bind(wx.EVT_SIZE, lambda event: (self.apply_sashes(),

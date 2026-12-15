@@ -809,7 +809,55 @@ def test_dpi_scaling():
     check('main frame is first non-dialog', b.main_frame is frame)
 
 
-TRUE_VAL = True
+EXIT_SRC = '''
+    WINDOW Main
+        TITLE "Main"
+        LAYOUT VERTICAL
+            LABEL "one"
+        END LAYOUT
+    END WINDOW
+
+    WINDOW Ghost
+        TITLE "Ghost"
+        HIDDEN TRUE
+        LAYOUT VERTICAL
+            LABEL "hidden"
+        END LAYOUT
+    END WINDOW
+'''
+
+
+def _drain_pending():
+    app = wxmock._TheApp.instance
+    while app.pending:
+        app.pending.pop(0)()
+
+
+def test_exit_when_no_visible_frames():
+    interp = run_prog(EXIT_SRC)
+    b = _builder()
+    app = wxmock._TheApp.instance
+    check('hidden window not shown', not b.frames[1].shown)
+    app.exited = False
+    b.frames[0].Close()
+    check('closing main does not exit early', not app.exited)
+    _drain_pending()
+    check('exits once only hidden windows remain', app.exited)
+
+
+def test_exit_waits_for_last_visible():
+    interp = run_prog(EXIT_SRC)
+    b = _builder()
+    app = wxmock._TheApp.instance
+    app.exited = False
+    b.frames[1].Show(True)
+    b.frames[0].Close()
+    _drain_pending()
+    check('stays open while a window is visible', not app.exited)
+    b.frames[1].Close()
+    _drain_pending()
+    check('exits when last visible window closes', app.exited)
+
 
 
 EDIT_SRC = '''
@@ -930,6 +978,8 @@ def test_edit_options():
     check('console flex 2', cprop == 2)
 
 
+TRUE_VAL = True
+
 
 def main():
     global _last_builder
@@ -943,8 +993,11 @@ def main():
     for fn in (test_build_all_widgets, test_events, test_tableview_treeview,
                test_gui_api_dialogs, test_error_paths,
                test_onclose_and_lifecycle, test_dpi_scaling,
-               test_edit_options, test_findreplace_dialog):
+               test_edit_options, test_findreplace_dialog,
+               test_exit_when_no_visible_frames,
+               test_exit_waits_for_last_visible):
         print('\n== %s ==' % fn.__name__)
+        wxmock.ALL_FRAMES.clear()
         try:
             fn()
         except Exception as e:
