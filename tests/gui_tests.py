@@ -569,7 +569,8 @@ def test_tableview_treeview():
           interp.get_var('tree_sel', interp.env, _N) == 'a/x: 1')
     root_child = tv.items[2]
     tv.fire(wx.EVT_TREE_SEL_CHANGED, GetItem=lambda: tv.root)
-    check('treeview SEL root path', interp.get_var('tree_sel', interp.env, _N) == 'root')
+    check('treeview SEL root path is empty',
+          interp.get_var('tree_sel', interp.env, _N) == '')
 
 
 def test_gui_api_dialogs():

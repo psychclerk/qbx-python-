@@ -1396,10 +1396,11 @@ class _Builder:
             if sel_var and item is not None and item.IsOk():
                 path = []
                 while item is not None and item.IsOk():
-                    path.append(tv.GetItemText(item))
-                    item = tv.GetItemParent(item)
-                    if item is not None and item is tv.root:
+                    parent = tv.GetItemParent(item)
+                    if parent is None or not parent.IsOk():
                         break
+                    path.append(tv.GetItemText(item))
+                    item = parent
                 builder.set_module_var(sel_var, '/'.join(reversed(path)))
             event.Skip()
 
