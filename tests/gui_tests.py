@@ -912,6 +912,25 @@ EDIT_SRC = '''
 '''
 
 
+def test_misnested_widgets_tolerated():
+    from qbx import compile_source
+    prog = compile_source('''
+DIM badge AS STRING = ""
+WINDOW W
+    LAYOUT VERTICAL
+        BADGE badge
+            ALERT "oops"
+            END ALERT
+        END BADGE
+    END LAYOUT
+END WINDOW
+''', '<t>')
+    win = [s for s in prog if getattr(s, 'kind', '') == 'Window'][0]
+    lay = win.gui.children[0]
+    check('mis-nested ALERT ignored, window parses',
+          [c.gkind for c in lay.children] == ['BADGE', 'ALERT'])
+
+
 def test_findreplace_dialog():
     interp = run_prog(EDIT_SRC)
     b = _builder()
@@ -1014,6 +1033,7 @@ def main():
                test_gui_api_dialogs, test_error_paths,
                test_onclose_and_lifecycle, test_dpi_scaling,
                test_edit_options, test_findreplace_dialog,
+               test_misnested_widgets_tolerated,
                test_exit_when_no_visible_frames,
                test_exit_tolerates_dead_windows,
                test_exit_waits_for_last_visible):

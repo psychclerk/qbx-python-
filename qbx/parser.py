@@ -716,6 +716,11 @@ class Parser:
                 self.advance()
                 end_kind = self.expect(kind='NAME').value.upper()
                 if end_kind != kind:
+                    if end_kind in WIDGET_KINDS:
+                        # stray END from a mis-nested widget block:
+                        # ignore it and keep scanning for our END
+                        self.skip_seps()
+                        continue
                     self.error('Expected END %s but found END %s' % (kind, end_kind))
                 return
             if t.kind != 'NAME':
@@ -725,8 +730,17 @@ class Parser:
                         (u in WIDGET_KINDS and is_container))
             if u in WIDGET_KINDS and not is_attr_for(kind, u) and \
                     not is_container and u != kind:
-                self.error("Widget '%s' cannot be nested inside widget '%s'"
-                           % (u, kind))
+                # mis-nested widget (e.g. ALERT inside BADGE): parse and
+                # ignore rather than fail the whole window
+                self.advance()
+                args = []
+                if self.peek().kind not in ('NEWLINE', 'COLON'):
+                    args.append(self.parse_gui_arg())
+                    while self.accept(','):
+                        args.append(self.parse_gui_arg())
+                self.parse_widget_block(u, args, t)
+                self.skip_seps()
+                continue
             if is_child:
                 self.advance()
                 args = []
