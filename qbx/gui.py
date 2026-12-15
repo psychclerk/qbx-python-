@@ -150,11 +150,46 @@ if wx is not None:
 
         def addtab(self, wid, title=''):
             nb = self.b.widgets_by_id.get(str(wid).upper())
-            if nb is None or not getattr(nb, '_qbx_pending', None):
+            if nb is None:
                 return -1
-            page, dtitle = nb._qbx_pending.pop(0)
-            nb.AddPage(page, str(title) if title else str(dtitle))
+            pending = getattr(nb, '_qbx_pending', None)
+            if pending:
+                page, dtitle = pending.pop(0)
+                nb.AddPage(page, str(title) if title else str(dtitle))
+                nb.SetSelection(nb.GetPageCount() - 1)
+                return nb.GetPageCount() - 1
+            return self.b.new_editor_page(nb, str(title) if title
+                                          else 'untitled')
+
+        def new_editor_page(self, nb, title):
+            import wx.stc as stc
+            from .styled import configure_qbx_stc
+            b = self.b
+            page = wx.Panel(nb)
+            ps = wx.BoxSizer(wx.VERTICAL)
+            page.SetSizer(ps)
+            name = '__BUF%d' % (nb.GetPageCount() + 1)
+            ctrl = stc.StyledTextCtrl(page)
+            configure_qbx_stc(ctrl, theme=None)
+            builder = b
+
+            def write(event, ctrl=ctrl, name=name, builder=builder):
+                if builder._updating:
+                    return
+                builder.set_var(name, ctrl.GetText())
+            ctrl.Bind(stc.EVT_STC_CHANGE, write)
+
+            def refresh(ctrl=ctrl, name=name, builder=builder):
+                v = str(builder.get_var(name, '') or '')
+                if ctrl.GetText() != v:
+                    ctrl.SetText(v)
+            b.refreshers.append(refresh)
+
+            ps.Add(ctrl, 1, wx.EXPAND | wx.ALL, b.dip(page, 4))
+            nb.AddPage(page, str(title))
             nb.SetSelection(nb.GetPageCount() - 1)
+            b.editors.append(ctrl)
+            b.editor_names[id(ctrl)] = name
             return nb.GetPageCount() - 1
 
         def showdialog(self, name):
