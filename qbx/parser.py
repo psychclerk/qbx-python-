@@ -713,20 +713,26 @@ class Parser:
             if t.kind == 'EOF':
                 self.error('Missing END %s' % kind)
             if t.kind == 'NAME' and t.value.upper() == 'END':
-                self.advance()
+                end_tok = self.advance()
                 end_kind = self.expect(kind='NAME').value.upper()
                 if end_kind != kind:
-                    if end_kind in WIDGET_KINDS:
-                        # stray END from a mis-nested widget block:
-                        # ignore it and keep scanning for our END
-                        self.skip_seps()
-                        continue
+                    if is_container:
+                        if end_kind in WIDGET_KINDS:
+                            # stray END from a mis-nested widget block:
+                            # ignore it and keep scanning for our END
+                            self.skip_seps()
+                            continue
+                    else:
+                        # a widget's body ends implicitly at an END for
+                        # something else; rewind and let the parent read it
+                        self.i -= 2
+                        return
                     self.error('Expected END %s but found END %s' % (kind, end_kind))
                 return
             if t.kind != 'NAME':
                 self.error('Expected widget, attribute or END %s' % kind)
             u = t.value.upper()
-            is_child = (u in CONTAINER_KINDS or
+            is_child = (u in CONTAINER_KINDS or u == 'DIALOG' or
                         (u in WIDGET_KINDS and is_container))
             if u in WIDGET_KINDS and not is_attr_for(kind, u) and \
                     not is_container and u != kind:
@@ -748,7 +754,7 @@ class Parser:
                     args.append(self.parse_gui_arg())
                     while self.accept(','):
                         args.append(self.parse_gui_arg())
-                if u in CONTAINER_KINDS:
+                if u in CONTAINER_KINDS or u == 'DIALOG':
                     child = Node('GuiBlock', t.line, t.col, gkind=u, args=args,
                                  attrs={}, children=[])
                     self.parse_gui_body(child, u, True)
