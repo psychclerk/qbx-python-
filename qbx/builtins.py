@@ -460,6 +460,7 @@ class DBState:
     def __init__(self):
         self.conns = {}
         self.current = None
+        self.txn = False
 
     def conn(self, path, node):
         p = path or self.current
@@ -467,7 +468,7 @@ class DBState:
             _err('DBError', 'No database open. Call DB.OPEN(path) first.', node)
         if p not in self.conns:
             try:
-                c = _sqlite3.connect(p)
+                c = _sqlite3.connect(p, isolation_level=None)
                 c.row_factory = _sqlite3.Row
             except _sqlite3.Error as e:
                 _err('DBError', 'Cannot open %r: %s' % (p, e), node)
@@ -481,13 +482,15 @@ class DBState:
             del self.conns[p]
             if self.current == p:
                 self.current = None
+            if not self.conns:
+                self.txn = False
 
 
 def db_open(ip, node, a):
     path = _str(a, 0, node, 'DB.OPEN')
     if path not in ip.db.conns:
         try:
-            c = _sqlite3.connect(path)
+            c = _sqlite3.connect(path, isolation_level=None)
             c.row_factory = _sqlite3.Row
         except _sqlite3.Error as e:
             _err('DBError', 'Cannot open %r: %s' % (path, e), node)
@@ -509,7 +512,8 @@ def db_execute(ip, node, a):
     conn = ip.db.conn(path, node)
     try:
         cur = conn.execute(sql, params or ())
-        conn.commit()
+        if not ip.db.txn:
+            conn.commit()
         return cur.rowcount
     except _sqlite3.Error as e:
         _err('DBError', str(e), node)
@@ -536,18 +540,21 @@ def db_query(ip, node, a):
 
 def db_begin(ip, node, a):
     ip.db.conn(None, node).execute('BEGIN')
+    ip.db.txn = True
     return None
 
 
 def db_commit(ip, node, a):
     c = ip.db.conn(None, node)
     c.commit()
+    ip.db.txn = False
     return None
 
 
 def db_rollback(ip, node, a):
     c = ip.db.conn(None, node)
     c.rollback()
+    ip.db.txn = False
     return None
 
 
@@ -567,7 +574,7 @@ def db_backup(ip, node, a):
 
 
 def db_restore(ip, node, a):
-    db_backup(ip, node, [a[1], a[0]])
+    db_backup(ip, node, [a[0], a[1]])
 
 
 # ---- install ------------------------------------------------------------------
