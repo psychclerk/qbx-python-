@@ -586,8 +586,7 @@ class _Builder:
             sb = box.GetStaticBox()
             for child in node.children:
                 self.add_child(sb, box, child, grow=True)
-            sizer.Add(box, self.flex(node, 1 if grow else 0),
-                      wx.EXPAND | wx.ALL, border)
+            sizer.Add(box, self.flex(node, 0), wx.EXPAND | wx.ALL, border)
         elif k == 'GRID':
             cols = int(self.attr(node, 'COLS', 2) or 2)
             gs = wx.GridSizer(cols, self.dip(parent, 4), self.dip(parent, 4))
@@ -655,7 +654,7 @@ class _Builder:
             ctrl, prop, expand = built
             ex = self.attr(node, 'EXPAND')
             if ex is not None and truthy(ex):
-                prop, expand = 1, True
+                expand = True
             prop = self.flex(node, prop)
             flag = (wx.EXPAND | wx.ALL) if expand else wx.ALL
             self.register_id(node, ctrl)

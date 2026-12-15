@@ -365,6 +365,19 @@ def test_build_all_widgets():
     codeed = [e for e in editors if e.GetValue().startswith('SUB A')]
     check('code editor text', codeed and codeed[0].GetValue() ==
           'SUB A\nEND SUB\n')
+    # spacing rules: EXPAND on single-line widgets fills width only (prop 0);
+    # stretchy widgets (TEXTAREA/LISTBOX/...) keep proportion 1
+    def prop_of(ctrl):
+        sz = ctrl.GetContainingSizer()
+        return [i[1] for i in sz.items if i[0] is ctrl][0]
+    tbox = [x for x in all_of(main, wx.TextCtrl)
+            if getattr(x, 'hint', None) == 'ph'][0]
+    check('textbox EXPAND is prop 0', prop_of(tbox) == 0,
+          'prop=%s' % prop_of(tbox))
+    areas = all_of(main, wx.TextCtrl)
+    ta = [x for x in areas if x is not tbox and
+          x.style & wx.TE_MULTILINE]
+    check('textarea is prop 1', ta and prop_of(ta[0]) == 1)
     webs = all_of(main, wxmock.WebView)
     check('webview loads URL', webs and webs[0].url == 'https://example.com')
     check('htmlview uses webview when available', len(webs) == 2)
