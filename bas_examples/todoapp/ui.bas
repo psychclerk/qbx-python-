@@ -72,8 +72,9 @@ WINDOW TodoApp
                 ONCLICK DO_ADD()
             END BUTTON
         END ROW
-        LISTVIEW tasks
+        LISTVIEW view
             LABEL "Tasks"
+            SEL sel
             EXPAND TRUE
         END LISTVIEW
         ROW

@@ -1294,10 +1294,10 @@ class _Builder:
             def on_select(event, lc=lc, builder=builder, sel_var=sel_var,
                           onchange=onchange, row_map=row_map):
                 idx = lc.GetFirstSelected()
-                sel = row_map[idx] if idx != -1 and idx < len(row_map) \
-                    else None
+                if idx == -1 or idx >= len(row_map):
+                    return
                 if sel_var:
-                    builder.set_module_var(sel_var, sel)
+                    builder.set_module_var(sel_var, row_map[idx])
                 if onchange:
                     onchange(event)
                 # keep keyboard focus in the navigator: refreshers may
@@ -1327,8 +1327,14 @@ class _Builder:
                 if sig == seen['sig']:
                     return
                 seen['sig'] = sig
-                keep = str(builder.get_var(sel_var, '')) \
-                    if sel_var else ''
+                keep = ''
+                if sel_var:
+                    selv = builder.get_var(sel_var, None)
+                    if isinstance(selv, QDict):
+                        keep = builder.disp(selv.data.get(cols[0], '')) \
+                            if cols else ''
+                    elif selv is not None:
+                        keep = str(selv)
                 lc.ClearAll()
                 if not cols:
                     lc.InsertColumn(0, lbl)
