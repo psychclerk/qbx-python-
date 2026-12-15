@@ -31,14 +31,7 @@ SUB DO_DELETE()
         GUI.ALERT("Select a task first.")
         RETURN
     END IF
-    DIM i AS INT = 0
-    FOR EACH t IN tasks
-        IF t.id = sel.id THEN
-            tasks.REMOVE(i)
-            EXIT FOR
-        END IF
-        i = i + 1
-    NEXT
+    tasks.REMOVE(sel)
     STORAGE_SAVE()
     REFRESH_VIEW()
 END SUB

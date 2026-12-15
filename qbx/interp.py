@@ -742,6 +742,14 @@ class Interpreter:
         if name == 'REMOVE':
             lst.items.remove(args[0])
             return None
+        if name == 'REMOVEAT':
+            i = int(args[0])
+            if i < 0 or i >= len(lst.items):
+                raise QBXError('IndexError',
+                               'Index %s out of range (list has %d items).'
+                               % (i, len(lst.items)), node.line, node.col,
+                               self.filename)
+            return lst.items.pop(i)
         if name == 'SORT':
             lst.items.sort(key=lambda x: (isinstance(x, str), x))
             return None
