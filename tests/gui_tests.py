@@ -349,8 +349,18 @@ def test_build_all_widgets():
           'SUB A\nEND SUB\n')
     splitters = all_of(main, wx.SplitterWindow)
     check('one splitter', len(splitters) == 1)
-    check('sash gravity set', all(s.gravity == 1.0 for s in splitters))
-    check('sash position deferred-applied', splitters[0].sash == 500)
+    sp = splitters[0]
+    # final_layout applied the sash proportionally to the mock client size
+    check('no sash gravity left', sp.gravity == 0.0)
+    frac = sp.sash / float(sp.GetClientSize().y)
+    check('sash applied proportionally', 0.0 < frac < 1.0, 'frac=%s' % frac)
+    # dragging the sash records the new fraction
+    sp.fire(wx.EVT_SPLITTER_SASH_POS_CHANGED, GetSashPosition=200)
+    # resizing the frame re-applies the fraction to the new extent
+    sp.SetClientSize(wxmock.Size(1200, 680))
+    main.fire(wx.EVT_SIZE)
+    check('sash re-applied on resize', abs(sp.sash - 200) <= 60,
+          'sash=%s' % sp.sash)
     check('hidden window not shown', not b.frames[1].shown)
     check('dialog not built until shown', 'PICK' not in b.built_dialogs)
     # arrow-down in search box hands focus to the listbox in same group

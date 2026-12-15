@@ -162,7 +162,7 @@ class _Builder:
         self.by_name = {}
         self.dialogs = {}
         self.built_dialogs = {}
-        self.pending_sashes = []
+        self.splitter_holders = []
         self.parent_listboxes = {}
         self.api = _GuiApi(self)
         interp.gui_api = self.api
@@ -323,7 +323,6 @@ class _Builder:
                 frame.SetMenuBar(self.build_menubar(frame, child))
             elif child.gkind == 'TOOLBAR':
                 frame.SetToolBar(self.build_toolbar(frame, child))
-        sash_start = len(self.pending_sashes)
         for child in node.children:
             if child.gkind not in ('MENUBAR', 'TOOLBAR'):
                 self.add_child(panel, sizer, child, grow=True)
@@ -336,6 +335,8 @@ class _Builder:
                 event.Skip()
 
         frame.Bind(wx.EVT_CLOSE, on_close)
+        frame.Bind(wx.EVT_SIZE, lambda event: (self.apply_sashes(),
+                                               event.Skip()))
         st_e = node.attrs.get('STATUSBAR')
         status_var = None
         if st_e is not None and st_e.kind == 'Var':
@@ -355,14 +356,9 @@ class _Builder:
             frame.SendSizeEvent()
             builder = self
 
-            def final_layout(frame=frame, panel=panel, builder=builder,
-                             sash_start=sash_start):
+            def final_layout(frame=frame, panel=panel, builder=builder):
                 builder.refresh_all()
-                for sp, pos in builder.pending_sashes[sash_start:]:
-                    try:
-                        sp.SetSashPosition(pos)
-                    except Exception:
-                        pass
+                builder.apply_sashes()
                 panel.GetSizer().Layout()
                 frame.Layout()
                 frame.SendSizeEvent()
@@ -373,6 +369,22 @@ class _Builder:
             self.main_frame = frame
         self.by_name[wdef.name.upper()] = frame
         return frame
+
+    def apply_sashes(self):
+        """Keep each splitter's sash at its proportional position once the
+        window has real sizes; the fraction updates when the user drags."""
+        for holder in self.splitter_holders:
+            sp = holder['sp']
+            size = sp.GetClientSize()
+            extent = size.y if holder['horiz'] else size.x
+            if extent <= 1:
+                continue
+            if holder['frac'] is None and holder['pos']:
+                holder['frac'] = holder['pos'] / float(extent)
+            if holder['frac'] is not None:
+                mn = self.dip(sp, 60)
+                pos = int(holder['frac'] * extent)
+                sp.SetSashPosition(max(mn, min(pos, extent - mn)))
 
     def build_menubar(self, frame, node):
         mb = wx.MenuBar()
@@ -465,17 +477,26 @@ class _Builder:
                 p2.SetSizer(s2)
                 self.add_child(p2, s2, kids[1], grow=True)
                 sp.SetMinimumPaneSize(self.dip(sp, 60))
-                sp.SetSashGravity(1.0)
                 horiz = self.eval_display(node.args[0]).upper() == \
                     'HORIZONTAL' if node.args else False
                 if horiz:
                     sp.SplitHorizontally(p1, p2)
                 else:
                     sp.SplitVertically(p1, p2)
+                holder = {'sp': sp, 'horiz': horiz, 'frac': None, 'pos': 0}
                 sash = self.attr(node, 'SASHPOS')
                 if sash:
-                    self.pending_sashes.append((sp, self.dip(sp, int(sash))))
-                    sp.SetSashPosition(self.dip(sp, int(sash)))
+                    holder['pos'] = self.dip(sp, int(sash))
+                    sp.SetSashPosition(holder['pos'])
+                self.splitter_holders.append(holder)
+
+                def on_sash_moved(event, sp=sp, holder=holder):
+                    size = sp.GetClientSize()
+                    extent = size.y if holder['horiz'] else size.x
+                    if extent > 1:
+                        holder['frac'] = event.GetSashPosition() / float(extent)
+                    event.Skip()
+                sp.Bind(wx.EVT_SPLITTER_SASH_POS_CHANGED, on_sash_moved)
             else:
                 sp.Initialize(p1)
             sizer.Add(sp, 1 if grow else 0, wx.EXPAND | wx.ALL, border)

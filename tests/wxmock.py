@@ -668,6 +668,7 @@ class Notebook(Widget):
 class SplitterWindow(Widget):
     def __init__(self, parent=None, style=0, **kw):
         super().__init__(parent)
+        self.client_size = Size(980, 680)
         self.sash = 0
         self.gravity = 0.0
         self.min_pane = 0
@@ -678,6 +679,12 @@ class SplitterWindow(Widget):
 
     def SetSashGravity(self, g):
         self.gravity = g
+
+    def SetClientSize(self, size):
+        self.client_size = size
+
+    def GetClientSize(self):
+        return getattr(self, 'client_size', Size(980, 680))
 
     def SetMinimumPaneSize(self, v):
         self.min_pane = v
@@ -887,7 +894,8 @@ def install():
               'EVT_SLIDER', 'EVT_CHOICE', 'EVT_LISTBOX', 'EVT_LIST_ITEM_SELECTED',
               'EVT_LIST_ITEM_DESELECTED', 'EVT_TREE_SEL_CHANGED',
               'EVT_FILEPICKER_CHANGED', 'EVT_DIRPICKER_CHANGED',
-              'EVT_COLOURPICKER_CHANGED', 'EVT_PAINT'):
+              'EVT_COLOURPICKER_CHANGED', 'EVT_PAINT', 'EVT_SIZE',
+              'EVT_SPLITTER_SASH_POS_CHANGED'):
         setattr(wx, e, MockEvent(e))
 
     # constants
