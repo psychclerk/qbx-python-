@@ -36,9 +36,10 @@ def configure_qbx_stc(ctrl, readonly=False):
 
 
 def default_face():
-    for face in ('Consolas', 'Menlo', 'DejaVu Sans Mono', 'Courier New'):
+    candidates = ['Consolas', 'Menlo', 'DejaVu Sans Mono', 'Courier New']
+    for face in candidates:
         f = wx.Font(10, wx.FONTFAMILY_TELETYPE, wx.FONTSTYLE_NORMAL,
-                    wx.FONTWEIGHT_NORMAL, face=face)
+                    wx.FONTWEIGHT_NORMAL, False, face)
         if f.IsOk() and f.GetFaceName().lower() == face.lower():
             return face, 10
     return 'Courier New', 10
