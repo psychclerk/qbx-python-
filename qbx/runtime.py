@@ -1,5 +1,7 @@
 """QBX runtime values, environments and errors."""
 
+import os
+
 
 class QBXError(Exception):
     def __init__(self, category, message, line=None, col=None, filename=''):
@@ -9,12 +11,55 @@ class QBXError(Exception):
         self.line = line
         self.col = col
         self.filename = filename
+        self.note = getattr(self, 'note', '')
 
-    def format(self):
-        loc = ''
-        if self.line is not None:
-            loc = '%s:%s:%s\n' % (self.filename or '<unknown>', self.line, self.col or 0)
-        return '%sERROR [%s]: %s' % (loc, self.category, self.message)
+    def _source_line(self):
+        """Return (lineno, text) of the offending source line, or (None, '')."""
+        if not self.filename or self.line is None:
+            return None, ''
+        try:
+            with open(self.filename, 'r', encoding='utf-8') as f:
+                lines = f.read().split('\n')
+            i = self.line - 1
+            if 0 <= i < len(lines):
+                return self.line, lines[i]
+        except Exception:
+            pass
+        return None, ''
+
+    def format(self, color=None):
+        """Render a compiler-style diagnostic with source line and caret."""
+        if color is None:
+            try:
+                import sys
+                color = sys.stderr.isatty()
+            except Exception:
+                color = False
+        R = '\x1b[91m' if color else ''
+        C = '\x1b[96m' if color else ''
+        B = '\x1b[1m' if color else ''
+        D = '\x1b[2m' if color else ''
+        N = '\x1b[0m' if color else ''
+
+        out = [B + R + 'ERROR' + N + ' [' + self.category + ']: '
+               + self.message]
+        if self.filename:
+            out.append('%s  --> %s:%s:%s%s'
+                       % (C, self.filename,
+                          self.line if self.line is not None else '?',
+                          self.col or 0, N))
+        lineno, text = self._source_line()
+        if text is not None:
+            num = str(self.line)
+            pad = ' ' * (len(num) + 1)
+            err_col = self.col or 1
+            out.append('%s%s%s |%s' % (D, pad, N, N))
+            out.append('%s%s%s | %s' % (D, num, N, text))
+            out.append('%s%s%s | %s%s^%s'
+                       % (D, pad, N, ' ' * max(0, err_col - 1), R, N))
+        if getattr(self, 'note', ''):
+            out.append('%snote: %s%s' % (D, self.note, N))
+        return '\n'.join(out)
 
 
 class QList:
