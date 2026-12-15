@@ -240,9 +240,9 @@ END SUB
 ' ---- File operations ---------------------------------------------------
 
 SUB DO_NEW()
-    DIM n AS INT = GUI.ADDTAB("docs", "untitled" + STRING(untitled_n) + ".bas")
+    DIM n AS INT = GUI.ADDTAB("docs", "untitled" + TOSTRING(untitled_n) + ".bas")
     untitled_n = untitled_n + 1
-    DIM rec AS DICT = {"path": "", "name": "untitled" + STRING(untitled_n) + ".bas", "modified": FALSE, "saved": ""}
+    DIM rec AS DICT = {"path": "", "name": "untitled" + TOSTRING(untitled_n) + ".bas", "modified": FALSE, "saved": ""}
     tabs.ADD(rec)
     docs = n
     SET_ACTIVE("")
