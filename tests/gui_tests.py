@@ -1046,6 +1046,40 @@ def test_edit_options():
     check('console flex 2', cprop == 2)
 
 
+GROW_SRC = '''
+    DIM v AS STRING = ""
+    DIM items AS LIST = ["a", "b"]
+    WINDOW W
+        SIZE 400, 600
+        LAYOUT VERTICAL
+            GROUP
+                TITLE "Has list"
+                LISTBOX items
+                END LISTBOX
+            END GROUP
+            GROUP
+                TITLE "No list"
+                TEXTBOX v
+                END TEXTBOX
+            END GROUP
+        END LAYOUT
+    END WINDOW
+'''
+
+
+def test_grow_to_stretchy_content():
+    interp = run_prog(GROW_SRC)
+    b = _builder()
+    f = b.frames[0]
+    panel = f.sizer.items[0][0]
+    sub = panel.sizer.items[0][0]
+    props = [i[1] for i in sub.items]
+    check('group with stretchy content grows', props[0] == 1,
+          str(props))
+    check('group without stretchy content stays natural',
+          props[1] == 0, str(props))
+
+
 TRUE_VAL = True
 
 
@@ -1063,6 +1097,7 @@ def main():
                test_onclose_and_lifecycle, test_dpi_scaling,
                test_edit_options, test_findreplace_dialog,
                test_misnested_widgets_tolerated, test_highlighter_styles,
+               test_grow_to_stretchy_content,
                test_exit_when_no_visible_frames,
                test_exit_tolerates_dead_windows,
                test_exit_waits_for_last_visible):

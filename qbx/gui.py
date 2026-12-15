@@ -615,6 +615,20 @@ class _Builder:
         return mb
 
     # -- containers ---------------------------------------------------------------
+    STRETCHY_KINDS = frozenset((
+        'TEXTAREA', 'LISTBOX', 'LISTVIEW', 'TABLEVIEW', 'TREEVIEW',
+        'CODEEDITOR', 'CHART', 'MARKDOWN', 'WEBVIEW', 'HTMLVIEW'))
+
+    def _can_grow(self, node):
+        """True when this subtree contains a widget that can stretch to
+        absorb extra vertical space (directly or inside sub-containers)."""
+        if getattr(node, 'gkind', None) in self.STRETCHY_KINDS:
+            return True
+        for c in getattr(node, 'children', []) or []:
+            if self._can_grow(c):
+                return True
+        return False
+
     def flex(self, node, default=0):
         f = self.attr(node, 'FLEX')
         if f is None:
@@ -650,8 +664,9 @@ class _Builder:
             for child in node.children:
                 self.add_child(parent, sub, child, grow=True)
             self.register_id(node, None)
-            sizer.Add(sub, self.flex(node, 1 if grow else 0),
-                      wx.EXPAND | wx.ALL, border)
+            sizer.Add(sub, self.flex(
+                node, 1 if (grow and self._can_grow(node)) else 0),
+                wx.EXPAND | wx.ALL, border)
         elif k == 'PANEL':
             panel = wx.Panel(parent)
             ps = wx.BoxSizer(wx.VERTICAL)
@@ -665,8 +680,9 @@ class _Builder:
             for child in node.children:
                 self.add_child(panel, ps, child, grow=True)
             self.register_id(node, panel)
-            sizer.Add(panel, self.flex(node, 1 if grow else 0),
-                      wx.EXPAND | wx.ALL, border)
+            sizer.Add(panel, self.flex(
+                node, 1 if (grow and self._can_grow(node)) else 0),
+                wx.EXPAND | wx.ALL, border)
         elif k == 'SCROLL':
             sw = wx.ScrolledWindow(parent)
             orient = wx.VERTICAL
@@ -697,7 +713,9 @@ class _Builder:
             sb = box.GetStaticBox()
             for child in node.children:
                 self.add_child(sb, box, child, grow=True)
-            sizer.Add(box, self.flex(node, 0), wx.EXPAND | wx.ALL, border)
+            sizer.Add(box, self.flex(
+                node, 1 if self._can_grow(node) else 0),
+                wx.EXPAND | wx.ALL, border)
         elif k == 'GRID':
             cols = int(self.attr(node, 'COLS', 2) or 2)
             gs = wx.GridSizer(cols, self.dip(parent, 4), self.dip(parent, 4))
@@ -754,8 +772,9 @@ class _Builder:
                 sp.Bind(wx.EVT_SPLITTER_SASH_POS_CHANGED, on_sash_moved)
             else:
                 sp.Initialize(p1)
-            sizer.Add(sp, self.flex(node, 1 if grow else 0),
-                      wx.EXPAND | wx.ALL, border)
+            sizer.Add(sp, self.flex(
+                node, 1 if (grow and self._can_grow(node)) else 0),
+                wx.EXPAND | wx.ALL, border)
         elif k == 'DIALOG':
             dpanel = wx.Panel(parent, style=wx.SUNKEN_BORDER)
             ds = wx.BoxSizer(wx.VERTICAL)
@@ -769,7 +788,9 @@ class _Builder:
             for child in node.children:
                 self.add_child(dpanel, ds, child, grow=True)
             self.register_id(node, dpanel)
-            sizer.Add(dpanel, self.flex(node, 0), wx.EXPAND | wx.ALL, border)
+            sizer.Add(dpanel, self.flex(
+                node, 1 if self._can_grow(node) else 0),
+                wx.EXPAND | wx.ALL, border)
         elif k == 'TOOLBAR':
             tpanel = wx.Panel(parent)
             ts = wx.BoxSizer(wx.HORIZONTAL)
