@@ -5,7 +5,7 @@ DIM patient_name AS STRING = ""
 DIM patient_age AS INT = 0
 DIM search_text AS STRING = ""
 DIM status_text AS STRING = "Ready."
-DIM db_file AS STRING = "patients.db"
+DIM db_file AS STRING = SYSTEM.APPDIR() + "/patients.db"
 DIM selected_patient AS DICT = NULL
 
 DB.OPEN(db_file)
