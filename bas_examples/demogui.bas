@@ -94,19 +94,23 @@ WINDOW Main
         LAYOUT VERTICAL
             GROUP "Personal"
                 TEXTBOX full_name
+                    EXPAND TRUE
                     LABEL "Full Name"
                     PLACEHOLDER "Type a name"
                     TOOLTIP "Your full name"
                 END TEXTBOX
                 PASSWORD password
+                    EXPAND TRUE
                     LABEL "Password"
                 END PASSWORD
                 NUMBERBOX age
+                    EXPAND TRUE
                     LABEL "Age"
                     MIN 0
                     MAX 120
                 END NUMBERBOX
                 SPINBOX quantity
+                    EXPAND TRUE
                     LABEL "Quantity"
                     MIN 1
                     MAX 99
@@ -117,10 +121,12 @@ WINDOW Main
             END GROUP
             GROUP "Preferences"
                 DROPDOWN department
+                    EXPAND TRUE
                     LABEL "Department"
                     ITEMS ["Sales", "HR", "IT", "Finance"]
                 END DROPDOWN
                 LISTBOX skill
+                    EXPAND TRUE
                     LABEL "Primary Skill"
                     ITEMS ["BASIC", "Python", "SQL", "GUI"]
                 END LISTBOX
@@ -144,9 +150,11 @@ WINDOW Main
             TAB "Dates & Notes"
                 LAYOUT VERTICAL
                     DATEBOX hire_date
+                        EXPAND TRUE
                         LABEL "Hire Date"
                     END DATEBOX
                     TIMEBOX start_time
+                        EXPAND TRUE
                         LABEL "Start Time"
                     END TIMEBOX
                     TEXTAREA notes
@@ -216,6 +224,7 @@ DIALOG EditRecord
 
     LAYOUT VERTICAL
         TEXTBOX edit_text
+            EXPAND TRUE
             LABEL "Value"
             PLACEHOLDER "Change me"
         END TEXTBOX

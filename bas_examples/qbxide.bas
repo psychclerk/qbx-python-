@@ -74,6 +74,7 @@ WINDOW IDE
                 END CODEEDITOR
                 LAYOUT VERTICAL
                     TEXTBOX func_search
+                        EXPAND TRUE
                         LABEL "Search Functions"
                         ONCHANGE UPDATE_FUNCS()
                         PLACEHOLDER "type to filter"

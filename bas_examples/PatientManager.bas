@@ -20,11 +20,13 @@ WINDOW Main
         HEADING "Patient Registration"
 
         TEXTBOX patient_name
+            EXPAND TRUE
             LABEL "Patient Name"
             PLACEHOLDER "Enter name"
         END TEXTBOX
 
         NUMBERBOX patient_age
+            EXPAND TRUE
             LABEL "Age"
             MIN 0
             MAX 120

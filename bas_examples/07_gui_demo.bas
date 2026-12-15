@@ -13,11 +13,13 @@ WINDOW Main
         HEADING "Patient Details"
 
         TEXTBOX patient_name
+            EXPAND TRUE
             LABEL "Patient Name"
             PLACEHOLDER "Enter name"
         END TEXTBOX
 
         NUMBERBOX patient_age
+            EXPAND TRUE
             LABEL "Age"
             MIN 0
             MAX 120
@@ -28,6 +30,7 @@ WINDOW Main
         END CHECKBOX
 
         DROPDOWN ward
+            EXPAND TRUE
             LABEL "Ward"
             ITEMS ["General", "ICU", "Pediatric"]
         END DROPDOWN
