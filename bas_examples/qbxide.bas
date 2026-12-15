@@ -62,43 +62,38 @@ WINDOW IDE
     END TOOLBAR
 
     LAYOUT VERTICAL
-        SPLITTER HORIZONTAL
+        SPLITTER VERTICAL
             SASHPOS 430
-            SPLITTER VERTICAL
-                SASHPOS 680
-                CODEEDITOR code
-                    LABEL "Source"
-                    LINEVAR code_line
-                    EXPAND TRUE
-                    ONCHANGE UPDATE_FUNCS()
-                END CODEEDITOR
-                LAYOUT VERTICAL
-                    TEXTBOX func_search
-                        EXPAND TRUE
-                        LABEL "Search Functions"
-                        ONCHANGE UPDATE_FUNCS()
-                        PLACEHOLDER "type to filter"
-                    END TEXTBOX
-                    LISTBOX func_list
-                        LABEL "Functions"
-                        ITEMS func_items
-                        EXPAND TRUE
-                        ONCHANGE NAV_TO()
-                    END LISTBOX
-                END LAYOUT
-            END SPLITTER
+            CODEEDITOR code
+                LABEL "Source"
+                LINEVAR code_line
+                EXPAND TRUE
+                ONCHANGE UPDATE_FUNCS()
+            END CODEEDITOR
             LAYOUT VERTICAL
-                ROW
-                    BUTTON "Clear"
-                        ONCLICK DO_CLEAR()
-                    END BUTTON
-                END ROW
-                TEXTAREA console_text
-                    LABEL "Console"
+                TEXTBOX func_search
                     EXPAND TRUE
-                END TEXTAREA
+                    LABEL "Search Functions"
+                    ONCHANGE UPDATE_FUNCS()
+                    PLACEHOLDER "type to filter"
+                END TEXTBOX
+                LISTBOX func_list
+                    LABEL "Functions"
+                    ITEMS func_items
+                    EXPAND TRUE
+                    ONCHANGE NAV_TO()
+                END LISTBOX
             END LAYOUT
         END SPLITTER
+        ROW
+            BUTTON "Clear"
+                ONCLICK DO_CLEAR()
+            END BUTTON
+        END ROW
+        TEXTAREA console_text
+            LABEL "Console"
+            EXPAND TRUE
+        END TEXTAREA
     END LAYOUT
 END WINDOW
 
