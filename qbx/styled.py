@@ -104,6 +104,17 @@ def _word(text, i, n):
     return j
 
 
+def _byte_offsets(text):
+    """Scintilla styles by UTF-8 byte offset; runs are in char offsets."""
+    boff = [0] * (len(text) + 1)
+    b = 0
+    for idx in range(len(text)):
+        o = ord(text[idx])
+        b += 1 if o < 0x80 else (2 if o < 0x800 else (3 if o < 0x10000 else 4))
+        boff[idx + 1] = b
+    return boff
+
+
 def _on_style_needed(event):
     """Container lexer: tokenize the document and style runs."""
     ctrl = event.GetEventObject()
@@ -177,11 +188,13 @@ def _on_style_needed(event):
             i += 1
     ctrl.StartStyling(0)
     prev = 0
+    boff = _byte_offsets(text)
     for s, e, kind in runs:
-        if s > prev:
-            ctrl.SetStyling(s - prev, STYLE_DEFAULT)
-        ctrl.SetStyling(e - s, kind)
-        prev = e
-    if prev < n:
-        ctrl.SetStyling(n - prev, STYLE_DEFAULT)
+        bs, be = boff[s], boff[e]
+        if bs > prev:
+            ctrl.SetStyling(bs - prev, STYLE_DEFAULT)
+        ctrl.SetStyling(be - bs, kind)
+        prev = be
+    if prev < boff[n]:
+        ctrl.SetStyling(boff[n] - prev, STYLE_DEFAULT)
     event.Skip()
