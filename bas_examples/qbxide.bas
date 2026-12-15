@@ -115,7 +115,7 @@ WINDOW IDE
 
     LAYOUT VERTICAL
         SPLITTER VERTICAL
-            SASHPOS 196
+            SASHPOS 784
             FLEX 3
             CODEEDITOR code
                 LABEL "Source"
