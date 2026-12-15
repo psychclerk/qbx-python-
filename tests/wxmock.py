@@ -762,6 +762,21 @@ class Notebook(Widget):
     def AddPage(self, page, title):
         self.pages.append((page, str(title)))
 
+    def GetPageCount(self):
+        return len(self.pages)
+
+    def GetPage(self, idx):
+        if 0 <= idx < len(self.pages):
+            return self.pages[idx][0]
+        return None
+
+    def SetSelection(self, idx):
+        if 0 <= idx < len(self.pages):
+            self.sel = idx
+
+    def GetSelection(self):
+        return getattr(self, 'sel', 0)
+
 
 class SplitterWindow(Widget):
     def __init__(self, parent=None, style=0, **kw):

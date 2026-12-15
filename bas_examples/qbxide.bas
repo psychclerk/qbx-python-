@@ -123,6 +123,7 @@ WINDOW IDE
             SASHPOS 784
             FLEX 3
             TABCONTROL docs
+                ID "docs"
                 TAB "1: untitled.bas"
                     CODEEDITOR buf1
                         LABEL "Source"

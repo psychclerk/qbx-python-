@@ -158,8 +158,8 @@ if wx is not None:
                 nb.AddPage(page, str(title) if title else str(dtitle))
                 nb.SetSelection(nb.GetPageCount() - 1)
                 return nb.GetPageCount() - 1
-            return self.b.new_editor_page(nb, str(title) if title
-                                          else 'untitled')
+            return self.new_editor_page(nb, str(title) if title
+                                        else 'untitled')
 
         def _page_editor(self, nb, idx):
             page = nb.GetPage(int(idx))
@@ -957,6 +957,7 @@ class _Builder:
                     pending.append((page, title))
                 added += 1
             nb._qbx_pending = pending
+            self.register_id(node, nb)
             onchange = self.handler(node, 'ONCHANGE')
             if onchange is not None:
                 try:
