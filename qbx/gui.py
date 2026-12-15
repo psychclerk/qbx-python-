@@ -1171,7 +1171,9 @@ class _Builder:
                     img = wx.Image(path, wx.BITMAP_TYPE_ANY)
                     if img.IsOk():
                         ctrl.SetBitmap(wx.Bitmap(img))
-                        ctrl.GetContainingSizer().Layout()
+                        sz = ctrl.GetContainingSizer()
+                        if sz is not None:
+                            sz.Layout()
             self.refreshers.append(refresh)
             refresh()
             return ctrl, 0, False

@@ -88,13 +88,13 @@ def apply_editor_font(ctrl, face, size):
 
 
 def default_face():
-    candidates = ['Consolas', 'Menlo', 'DejaVu Sans Mono', 'Courier New']
+    candidates = ['Courier New', 'Consolas', 'Menlo', 'DejaVu Sans Mono']
     for face in candidates:
-        f = wx.Font(10, wx.FONTFAMILY_TELETYPE, wx.FONTSTYLE_NORMAL,
+        f = wx.Font(12, wx.FONTFAMILY_TELETYPE, wx.FONTSTYLE_NORMAL,
                     wx.FONTWEIGHT_NORMAL, False, face)
         if f.IsOk() and f.GetFaceName().lower() == face.lower():
-            return face, 10
-    return 'Courier New', 10
+            return face, 12
+    return 'Courier New', 12
 
 
 def _word(text, i, n):

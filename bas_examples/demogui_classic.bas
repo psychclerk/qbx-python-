@@ -33,11 +33,12 @@ DIM demo_time AS STRING = DATE.TIME()
 DIM demo_file AS STRING = ""
 DIM demo_folder AS STRING = ""
 DIM demo_color AS STRING = ""
+DIM demo_image AS STRING = SYSTEM.APPDIR() + "/demo_image.png"
 DIM status_message AS STRING = "Ready - interact with the controls"
 
 DIM demo_list AS LIST = []
 DIM demo_table AS LIST = []
-DIM demo_chart AS DICT = {"kind": "bar", "title": "Patients per ward", "labels": ["ICU", "ER", "General"], "values": [5, 8, 12]}
+DIM demo_chart AS DICT = {"type": "bar", "title": "Patients per ward", "labels": ["ICU", "ER", "General"], "values": [5, 8, 12]}
 
 DIM row1 AS DICT = {"name": "Asha Patel", "age": 30, "ward": "ICU"}
 DIM row2 AS DICT = {"name": "Bilal Khan", "age": 45, "ward": "ER"}
@@ -124,6 +125,35 @@ END SUB
 SUB LIST_CLEAR()
     demo_list.CLEAR()
     status_message = "List cleared"
+END SUB
+
+SUB SHOW_BAR_CHART()
+    demo_chart = CHART.BAR(["ICU", "ER", "General"], [5, 8, 12], "Patients per ward")
+    status_message = "Bar chart: patients per ward"
+END SUB
+
+SUB SHOW_LINE_CHART()
+    demo_chart = CHART.LINE(["Mon", "Tue", "Wed", "Thu", "Fri"], [3, 7, 4, 9, 6], "Admissions this week")
+    status_message = "Line chart: admissions this week"
+END SUB
+
+SUB SHOW_PIE_CHART()
+    demo_chart = CHART.PIE(["ICU", "ER", "General"], [5, 8, 12], "Share of patients")
+    status_message = "Pie chart: share of patients"
+END SUB
+
+SUB LOAD_DEMO_IMAGE()
+    demo_image = SYSTEM.APPDIR() + "/demo_image.png"
+    status_message = "Loaded demo image"
+END SUB
+
+SUB LOAD_PICKED_IMAGE()
+    IF demo_file = "" THEN
+        GUI.ALERT("Pick an image with the file picker first")
+    ELSE
+        demo_image = demo_file
+        status_message = "Loaded " + demo_file
+    END IF
 END SUB
 
 SUB QUIT_DEMO()
@@ -233,6 +263,17 @@ WINDOW Main
                 TAB
                     TITLE "Chart"
                     CHART demo_chart
+                    ROW
+                        BUTTON "Bar"
+                            ONCLICK SHOW_BAR_CHART()
+                        END BUTTON
+                        BUTTON "Line"
+                            ONCLICK SHOW_LINE_CHART()
+                        END BUTTON
+                        BUTTON "Pie"
+                            ONCLICK SHOW_PIE_CHART()
+                        END BUTTON
+                    END ROW
                 END TAB
             END TABCONTROL
         END GROUP
@@ -290,7 +331,18 @@ WINDOW Main
             MENUITEM "Toolbar: Save"
         END TOOLBAR
 
-        IMAGE demo_image
+        PANEL
+            TITLE "Image"
+            IMAGE demo_image
+            ROW
+                BUTTON "Load Demo Image"
+                    ONCLICK LOAD_DEMO_IMAGE()
+                END BUTTON
+                BUTTON "Load Picked File"
+                    ONCLICK LOAD_PICKED_IMAGE()
+                END BUTTON
+            END ROW
+        END PANEL
 
         PANEL
             TITLE "Pickers (Browse... opens a native dialog)"
