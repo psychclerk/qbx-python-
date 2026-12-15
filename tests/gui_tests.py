@@ -1083,6 +1083,45 @@ def test_grow_to_stretchy_content():
 TRUE_VAL = True
 
 
+SEL_ONLY_SRC = '''
+DIM rows AS LIST = []
+DIM picked AS DICT = NULL
+
+WINDOW Main
+    TITLE "Sel only"
+    LAYOUT VERTICAL
+        TABLEVIEW rows
+            SEL picked
+        END TABLEVIEW
+    END LAYOUT
+END WINDOW
+'''
+
+
+def test_tableview_sel_without_selindex():
+    interp = run_prog(SEL_ONLY_SRC)
+    b = _builder()
+    main = b.frames[0]
+    lc = all_of(main, wx.ListCtrl)[0]
+    interp.set_var('rows', QList([
+        QDict({'id': 1, 'name': 'Ann'}),
+        QDict({'id': 2, 'name': 'Bob'}),
+    ]), interp.env, _N)
+    b.refresh_all()
+
+    lc.Select(1)
+    lc.fire(wx.EVT_LIST_ITEM_SELECTED)
+    picked = interp.get_var('picked', interp.env, _N)
+    check('SEL-only receives row dict', isinstance(picked, QDict) and
+          picked.data['name'] == 'Bob')
+
+    lc.Select(1, False)
+    lc.fire(wx.EVT_LIST_ITEM_DESELECTED)
+    picked = interp.get_var('picked', interp.env, _N)
+    check('SEL-only deselect leaves NULL, not INT',
+          picked is None or isinstance(picked, QDict))
+
+
 def main():
     global _last_builder
     orig = gui._Builder.__init__
@@ -1098,6 +1137,7 @@ def main():
                test_edit_options, test_findreplace_dialog,
                test_misnested_widgets_tolerated, test_highlighter_styles,
                test_grow_to_stretchy_content,
+               test_tableview_sel_without_selindex,
                test_exit_when_no_visible_frames,
                test_exit_tolerates_dead_windows,
                test_exit_waits_for_last_visible):

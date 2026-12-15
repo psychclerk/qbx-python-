@@ -1488,7 +1488,7 @@ class _Builder:
         sidx_e = node.attrs.get('SELINDEX')
         if sidx_e is not None and sidx_e.kind == 'Var':
             selidx_var = sidx_e.name
-        selidx_var = selidx_var or sel_var
+        selidx_var = selidx_var if selidx_var and selidx_var != sel_var else None
 
         row_map = []
 
