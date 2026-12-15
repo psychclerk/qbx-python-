@@ -141,6 +141,10 @@ menu and event in one window.
   and `GUI.SHOW(id) / GUI.HIDE(id) / GUI.VISIBLE(id)` for any widget or
   container tagged with `ID "name"`.
 - `FLEX n` attribute on widgets/containers controls sizer proportions.
+- Editor themes: `GUI.SETTHEME("light" | "monokai" | "classic")` (aliases
+  `dark`, `qbasic`) re-colors every CODEEDITOR/MARKDOWN editor live —
+  syntax colors, background, line-number margin, caret and selection.
+  Per-widget: `THEME "monokai"` inside the CODEEDITOR/MARKDOWN block.
   Without it, containers automatically claim extra vertical space exactly
   when their subtree contains a stretchy widget (TEXTAREA, LISTBOX, TABLEVIEW,
   ...) — the stretchy widget absorbs the leftover and no blank bands remain;

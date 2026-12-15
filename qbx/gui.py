@@ -262,6 +262,11 @@ if wx is not None:
                     pass
             return None
 
+        def settheme(self, name):
+            from .styled import apply_theme_all
+            apply_theme_all(name)
+            return None
+
         def findreplace(self, initial=''):
             w = self._focused_editor()
             if w is None:
@@ -1277,7 +1282,8 @@ class _Builder:
             import wx.stc as stc
             from .styled import configure_qbx_stc
             ctrl = stc.StyledTextCtrl(parent)
-            configure_qbx_stc(ctrl)
+            theme = self.attr(node, 'THEME', '')
+            configure_qbx_stc(ctrl, theme=str(theme) if theme else None)
             self.editors.append(ctrl)
             self.editor_names[id(ctrl)] = name
             ctrl.SetText(str(self.get_var(name, '') or ''))
@@ -1385,7 +1391,8 @@ class _Builder:
         import wx.stc as stc
         splitter = wx.SplitterWindow(parent)
         editor = stc.StyledTextCtrl(splitter)
-        configure_qbx_stc(editor)
+        mtheme = self.attr(node, 'THEME', '')
+        configure_qbx_stc(editor, theme=str(mtheme) if mtheme else None)
         self.editors.append(editor)
         self.editor_names[id(editor)] = name
         preview = html.HtmlWindow(splitter)

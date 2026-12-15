@@ -785,6 +785,13 @@ def install_builtins(interp):
         ip.out.write('[SETFONT] %s %s (headless)\n' % (face, size))
         return None
 
+    def gui_settheme(ip, node, a):
+        name = to_display(a[0]) if a else 'LIGHT'
+        if ip.gui_api:
+            return ip.gui_api.settheme(name)
+        ip.out.write('[SETTHEME] %s (headless)\n' % name)
+        return None
+
     def gui_show_id(ip, node, a):
         wid = to_display(a[0]) if a else ''
         if ip.gui_api:
@@ -815,6 +822,7 @@ def install_builtins(interp):
         'PASTE': gui_editop('PASTE'), 'SELECTALL': gui_editop('SELECTALL'),
         'FIND': gui_find, 'REPLACE': gui_replace,
         'FONTDIALOG': gui_fontdialog, 'SETFONT': gui_setfont,
+        'SETTHEME': gui_settheme,
         'FINDREPLACE': gui_findreplace,
         'SHOW': gui_show_id, 'HIDE': gui_hide_id, 'VISIBLE': gui_visible,
     }))

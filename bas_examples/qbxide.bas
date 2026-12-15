@@ -66,6 +66,15 @@ WINDOW IDE
             MENUITEM "Font..."
                 ONCLICK DO_FONT()
             END MENUITEM
+            MENUITEM "Theme: Light"
+                ONCLICK THEME_LIGHT()
+            END MENUITEM
+            MENUITEM "Theme: Dark (Monokai)"
+                ONCLICK THEME_MONOKAI()
+            END MENUITEM
+            MENUITEM "Theme: Classic (QBasic)"
+                ONCLICK THEME_QBASIC()
+            END MENUITEM
             MENUITEM "-"
             MENUITEM "Toggle Function Nav"
                 ONCLICK TOGGLE_NAV()
@@ -282,6 +291,21 @@ SUB TOGGLE_NAV()
         GUI.HIDE("nav")
         status = "function nav hidden"
     END IF
+END SUB
+
+SUB THEME_LIGHT()
+    GUI.SETTHEME("LIGHT")
+    status = "theme: light"
+END SUB
+
+SUB THEME_MONOKAI()
+    GUI.SETTHEME("MONOKAI")
+    status = "theme: dark (monokai)"
+END SUB
+
+SUB THEME_QBASIC()
+    GUI.SETTHEME("QBASIC")
+    status = "theme: classic (qbasic)"
 END SUB
 
 ' ---- Function navigator ------------------------------------------------

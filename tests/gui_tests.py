@@ -1122,6 +1122,62 @@ def test_tableview_sel_without_selindex():
           picked is None or isinstance(picked, QDict))
 
 
+THEME_SRC = '''
+DIM code AS STRING = "PRINT 1"
+DIM md AS STRING = "# hi"
+
+WINDOW Main
+    TITLE "Themes"
+    LAYOUT VERTICAL
+        CODEEDITOR code
+            THEME "MONOKAI"
+        END CODEEDITOR
+        MARKDOWN md
+            THEME "QBASIC"
+        END MARKDOWN
+    END LAYOUT
+END WINDOW
+'''
+
+
+def test_themes():
+    from qbx import styled
+    interp = run_prog(THEME_SRC)
+    b = _builder()
+    eds = b.editors
+    check('two themed editors built', len(eds) == 2)
+    check('monokai editor background',
+          'back:#272822' in eds[0].styles[0])
+    check('monokai keyword pink', 'fore:#F92672' in eds[0].styles[4])
+    check('qbasic markdown background',
+          'back:#0000AA' in eds[1].styles[0])
+    check('qbasic keyword yellow', 'fore:#FFFF55' in eds[1].styles[4])
+    check('margin styled', 'fore:#75715E' in eds[0].styles[33])
+
+    interp.call_by_name('noop', [], None) if False else None
+    styled.set_theme('MONOKAI')
+    styled.apply_theme_all()
+    check('apply_theme_all switches editor 1',
+          'back:#272822' in eds[0].styles[0])
+    check('apply_theme_all switches editor 2',
+          'back:#272822' in eds[1].styles[0])
+    check('apply_theme_all keeps keyword', 'fore:#F92672' in eds[1].styles[4])
+
+    styled.set_theme('LIGHT')
+    styled.apply_theme_all()
+    check('light theme restores', 'back:#FFFFFF' in eds[0].styles[0])
+
+    import wx
+    interp2 = run_prog(ALL_WIDGETS)
+    b2 = _builder()
+    gui_api = getattr(interp2, 'gui_api', None)
+    if gui_api is not None:
+        gui_api.settheme('MONOKAI')
+        eds2 = b2.editors
+        check('GUI.SETTHEME switches all editors',
+              all('back:#272822' in ed.styles[0] for ed in eds2))
+
+
 def main():
     global _last_builder
     orig = gui._Builder.__init__
@@ -1138,6 +1194,7 @@ def main():
                test_misnested_widgets_tolerated, test_highlighter_styles,
                test_grow_to_stretchy_content,
                test_tableview_sel_without_selindex,
+               test_themes,
                test_exit_when_no_visible_frames,
                test_exit_tolerates_dead_windows,
                test_exit_waits_for_last_visible):

@@ -21,43 +21,109 @@ _OPS = set('+-*/%=<>()[]{},.:;&|!')
 _DECL_AFTER = frozenset(('FUNCTION', 'SUB', 'CLASS', 'CONSTRUCTOR',
                          'MENUITEM', 'TOOL'))
 
+# Editor themes: per-style colors, editor background, line-number margin,
+# caret and selection. LIGHT is the classic default, MONOKAI a dark theme,
+# QBASIC the classic blue DOS look.
+THEMES = {
+    'LIGHT': {
+        'back': 'FFFFFF', 'fg': '000000',
+        'comment': '008000', 'number': '0000FF', 'string': 'A31515',
+        'keyword': '000080', 'operator': '444444', 'namespace': '0E7A7A',
+        'interp': '7A3E9D', 'decl': '8B4513',
+        'margin_back': 'F0F0F0', 'margin_fg': '808080',
+        'caret': '000000', 'sel_back': '3399FF', 'sel_fg': 'FFFFFF',
+    },
+    'MONOKAI': {
+        'back': '272822', 'fg': 'F8F8F2',
+        'comment': '75715E', 'number': 'AE81FF', 'string': 'E6DB74',
+        'keyword': 'F92672', 'operator': 'F8F8F2', 'namespace': '66D9EF',
+        'interp': 'FD971F', 'decl': 'A6E22E',
+        'margin_back': '1E1F1C', 'margin_fg': '75715E',
+        'caret': 'F8F8F0', 'sel_back': '49483E', 'sel_fg': 'F8F8F2',
+    },
+    'QBASIC': {
+        'back': '0000AA', 'fg': 'FFFFFF',
+        'comment': '55FF55', 'number': 'FF5555', 'string': '55FFFF',
+        'keyword': 'FFFF55', 'operator': 'FFFFFF', 'namespace': 'FFFFFF',
+        'interp': 'FF55FF', 'decl': 'FFFF55',
+        'margin_back': '000080', 'margin_fg': 'AAAAAA',
+        'caret': 'FFFF55', 'sel_back': '5555FF', 'sel_fg': 'FFFFFF',
+    },
+}
 
-def _spec(kind, face, size):
-    base = 'face:%s,size:%d' % (face, size)
+THEME_ALIASES = {'DARK': 'MONOKAI', 'CLASSIC': 'QBASIC',
+                 'DEFAULT': 'LIGHT', 'QDEFAULT': 'LIGHT'}
+
+CURRENT_THEME = ['LIGHT']
+
+_STYLE_KEYS = {STYLE_DEFAULT: 'fg', STYLE_COMMENT: 'comment',
+               STYLE_NUMBER: 'number', STYLE_STRING: 'string',
+               STYLE_KEYWORD: 'keyword', STYLE_OPERATOR: 'operator',
+               STYLE_NAMESPACE: 'namespace', STYLE_INTERP: 'interp',
+               STYLE_DECL: 'decl'}
+
+ALL_EDITORS = []
+
+
+def theme_name(name):
+    n = str(name or '').upper()
+    n = THEME_ALIASES.get(n, n)
+    if n not in THEMES:
+        raise ValueError("Unknown theme '%s' (light, monokai, classic)." % name)
+    return n
+
+
+def set_theme(name):
+    """Set the process-wide default theme; returns its canonical name."""
+    n = theme_name(name)
+    CURRENT_THEME[0] = n
+    return n
+
+
+def _spec(t, kind, face, size):
+    base = 'face:%s,size:%d,fore:#%s,back:#%s' % (
+        face, size, t[_STYLE_KEYS[kind]], t['back'])
     if kind == STYLE_COMMENT:
-        return 'fore:#008000,italic,' + base
-    if kind == STYLE_NUMBER:
-        return 'fore:#0000FF,' + base
-    if kind == STYLE_STRING:
-        return 'fore:#A31515,' + base
-    if kind == STYLE_KEYWORD:
-        return 'fore:#000080,bold,' + base
-    if kind == STYLE_NAMESPACE:
-        return 'fore:#0E7A7A,bold,' + base
-    if kind == STYLE_INTERP:
-        return 'fore:#7A3E9D,bold,' + base
-    if kind == STYLE_DECL:
-        return 'fore:#8B4513,bold,' + base
-    if kind == STYLE_OPERATOR:
-        return 'fore:#444444,' + base
-    return 'fore:#000000,' + base
+        return 'italic,' + base
+    if kind in (STYLE_KEYWORD, STYLE_NAMESPACE, STYLE_INTERP, STYLE_DECL):
+        return 'bold,' + base
+    return base
 
 
-def _apply_styles(ctrl, face, size):
+def _apply_styles(ctrl, t, face, size):
     for kind in (STYLE_DEFAULT, STYLE_COMMENT, STYLE_NUMBER, STYLE_STRING,
                  STYLE_KEYWORD, STYLE_OPERATOR, STYLE_NAMESPACE,
                  STYLE_INTERP, STYLE_DECL):
-        ctrl.StyleSetSpec(kind, _spec(kind, face, size))
+        ctrl.StyleSetSpec(kind, _spec(t, kind, face, size))
+    ctrl.StyleSetSpec(33, 'face:%s,size:%d,fore:#%s,back:#%s' % (
+        face, size, t['margin_fg'], t['margin_back']))
 
 
-def configure_qbx_stc(ctrl, readonly=False):
+def _apply_chrome(ctrl, t):
+    try:
+        ctrl.SetCaretForeground(wx.Colour('#' + t['caret']))
+        ctrl.SetCaretPeriod(500)
+    except Exception:
+        pass
+    try:
+        ctrl.SetSelBackground(True, wx.Colour('#' + t['sel_back']))
+        ctrl.SetSelForeground(True, wx.Colour('#' + t['sel_fg']))
+    except Exception:
+        pass
+
+
+def configure_qbx_stc(ctrl, readonly=False, theme=None):
     """Set up a StyledTextCtrl as a QBX code editor."""
+    tname = theme_name(theme) if theme else CURRENT_THEME[0]
+    ctrl._qbx_theme = tname
+    t = THEMES[tname]
     ctrl.SetLexer(stc.STC_LEX_CONTAINER)
     ctrl.Bind(stc.EVT_STC_STYLENEEDED, _on_style_needed)
     face, size = default_face()
     ctrl._qbx_face = face
     ctrl._qbx_size = size
-    _apply_styles(ctrl, face, size)
+    _apply_styles(ctrl, t, face, size)
+    _apply_chrome(ctrl, t)
     ctrl.SetTabWidth(4)
     guides = getattr(stc, 'STC_INDENTGUID_LOOKBOTH',
                      getattr(stc, 'SC_IV_LOOKBOTH', None))
@@ -71,6 +137,7 @@ def configure_qbx_stc(ctrl, readonly=False):
     ctrl.SetMarginWidth(0, 0)
     ctrl.SetReadOnly(readonly)
     ctrl.Colourise(0, -1)
+    ALL_EDITORS.append(ctrl)
 
 
 def apply_editor_font(ctrl, face, size):
@@ -82,9 +149,42 @@ def apply_editor_font(ctrl, face, size):
         return
     ctrl._qbx_face = str(face)
     ctrl._qbx_size = int(size)
-    _apply_styles(ctrl, str(face), int(size))
+    t = THEMES[getattr(ctrl, '_qbx_theme', CURRENT_THEME[0])]
+    _apply_styles(ctrl, t, str(face), int(size))
     ctrl.Colourise(0, -1)
     ctrl.Refresh()
+
+
+def apply_editor_theme(ctrl, theme=None):
+    """Switch an editor's theme at runtime (re-issues every STC style)."""
+    tname = theme_name(theme) if theme else CURRENT_THEME[0]
+    ctrl._qbx_theme = tname
+    t = THEMES[tname]
+    if not hasattr(ctrl, 'StyleSetSpec'):
+        return
+    face = getattr(ctrl, '_qbx_face', None) or default_face()[0]
+    size = getattr(ctrl, '_qbx_size', None) or default_face()[1]
+    _apply_styles(ctrl, t, face, size)
+    _apply_chrome(ctrl, t)
+    ctrl.Colourise(0, -1)
+    ctrl.Refresh()
+
+
+def apply_theme_all(theme=None):
+    """Apply a theme to every live editor (all builders + registry)."""
+    if theme is not None:
+        set_theme(theme)
+    for ed in list(ALL_EDITORS):
+        try:
+            if ed.IsBeingDeleted():
+                ALL_EDITORS.remove(ed)
+                continue
+            apply_editor_theme(ed)
+        except Exception:
+            try:
+                ALL_EDITORS.remove(ed)
+            except Exception:
+                pass
 
 
 def default_face():
