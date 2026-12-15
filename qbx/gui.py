@@ -1310,8 +1310,10 @@ class _Builder:
             lc.Bind(wx.EVT_LIST_ITEM_SELECTED, on_select)
             lc.Bind(wx.EVT_LIST_ITEM_DESELECTED, on_select)
 
+            seen = {'sig': None}
+
             def refresh(lc=lc, name=name, lbl=lbl, builder=builder,
-                        sel_var=sel_var, row_map=row_map):
+                        sel_var=sel_var, row_map=row_map, seen=seen):
                 v = builder.get_var(name, None)
                 rows = v.items if isinstance(v, QList) else []
                 rows = [r for r in rows]
@@ -1320,6 +1322,11 @@ class _Builder:
                     cols = list(rows[0].data.keys())
                 elif rows and isinstance(rows[0], dict):
                     cols = list(rows[0].keys())
+                sig = '|'.join([str(len(rows)), str(cols)] +
+                               [builder.disp(r) for r in rows])
+                if sig == seen['sig']:
+                    return
+                seen['sig'] = sig
                 keep = str(builder.get_var(sel_var, '')) \
                     if sel_var else ''
                 lc.ClearAll()
