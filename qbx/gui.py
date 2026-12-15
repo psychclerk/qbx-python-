@@ -161,6 +161,7 @@ class _Builder:
         self.by_name = {}
         self.dialogs = {}
         self.built_dialogs = {}
+        self.pending_sashes = []
         self.api = _GuiApi(self)
         interp.gui_api = self.api
         for wdef in interp.windows:
@@ -346,6 +347,11 @@ class _Builder:
 
             def final_layout(frame=frame, panel=panel, builder=builder):
                 builder.refresh_all()
+                for sp, pos in builder.pending_sashes:
+                    try:
+                        sp.SetSashPosition(pos)
+                    except Exception:
+                        pass
                 panel.GetSizer().Layout()
                 frame.Layout()
                 frame.SendSizeEvent()
@@ -452,6 +458,7 @@ class _Builder:
                     sp.SplitVertically(p1, p2)
                 sash = self.attr(node, 'SASHPOS')
                 if sash:
+                    self.pending_sashes.append((sp, self.dip(sp, int(sash))))
                     sp.SetSashPosition(self.dip(sp, int(sash)))
             else:
                 sp.Initialize(p1)

@@ -347,7 +347,11 @@ class Interpreter:
             if node.catch_body is None:
                 raise
             if node.catch_name:
-                env.declare(node.catch_name, e.message, 'STRING')
+                msg = e.message
+                if e.line is not None:
+                    msg = '%s (at %s:%s:%s)' % (msg, e.filename or self.filename,
+                                                e.line, e.col or 0)
+                env.declare(node.catch_name, msg, 'STRING')
             for st in node.catch_body:
                 self.exec_stmt(st, env)
         finally:

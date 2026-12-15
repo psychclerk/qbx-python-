@@ -62,10 +62,10 @@ WINDOW IDE
     END TOOLBAR
 
     LAYOUT VERTICAL
-        SPLITTER VERTICAL
-            SASHPOS 700
-            SPLITTER HORIZONTAL
-                SASHPOS 400
+        SPLITTER HORIZONTAL
+            SASHPOS 430
+            SPLITTER VERTICAL
+                SASHPOS 680
                 CODEEDITOR code
                     LABEL "Source"
                     LINEVAR code_line
