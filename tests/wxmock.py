@@ -195,8 +195,20 @@ class Widget:
         self.shown = True
         self.tooltip = None
         self.destroyed = False
+        self.children = []
+        if parent is not None and isinstance(parent, Widget):
+            parent.children.append(self)
         for k, v in kw.items():
             setattr(self, k, v)
+
+    def GetChildren(self):
+        return list(self.children)
+
+    def SetBackgroundColour(self, c):
+        self.bg = c
+
+    def SetForegroundColour(self, c):
+        self.fg = c
 
     def Bind(self, evt, handler, id=None, source=None):
         self.bindings.setdefault((evt, id), []).append(handler)
@@ -281,6 +293,15 @@ class Sizer:
 
     def SetItemMinSize(self, *a):
         pass
+
+
+class StaticBoxSizer(Sizer):
+    def __init__(self, orient=0, parent=None, label='', **kw):
+        super().__init__(orient)
+        self.static_box = parent
+        self.parent = parent
+        if parent is not None and isinstance(parent, Widget):
+            parent.children.append(self)
 
 
 ALL_FRAMES = []
@@ -1052,7 +1073,7 @@ def install():
         'App': App, 'Frame': Frame, 'Panel': Panel, 'Sizer': Sizer,
         'ScrolledWindow': ScrolledWindow,
         'Dialog': Dialog,
-        'BoxSizer': Sizer, 'GridSizer': Sizer, 'StaticBoxSizer': Sizer,
+        'BoxSizer': Sizer, 'GridSizer': Sizer, 'StaticBoxSizer': StaticBoxSizer,
         'StaticText': StaticText, 'TextCtrl': TextCtrl, 'SpinCtrl': SpinCtrl,
         'CheckBox': CheckBox, 'Slider': Slider, 'Choice': Choice,
         'ListBox': ListBox, 'Button': Button, 'Notebook': Notebook,

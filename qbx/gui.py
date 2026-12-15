@@ -265,6 +265,11 @@ if wx is not None:
         def settheme(self, name):
             from .styled import apply_theme_all
             apply_theme_all(name)
+            try:
+                for b in ALL_BUILDERS:
+                    _apply_theme_chrome(b)
+            except Exception:
+                pass
             return None
 
         def findreplace(self, initial=''):
@@ -319,6 +324,65 @@ if wx is not None:
 
 
 ALL_BUILDERS = []
+
+
+def _descendants(root):
+    """Yield root and every descendant window (real wx GetChildren when
+    available)."""
+    stack = [root]
+    seen = set()
+    while stack:
+        w = stack.pop()
+        if w is None or id(w) in seen:
+            continue
+        seen.add(id(w))
+        yield w
+        try:
+            kids = w.GetChildren()
+        except Exception:
+            continue
+        if kids:
+            stack.extend(kids)
+
+
+_PANEL_NAMES = {'Frame', 'Panel', 'ScrolledWindow', 'Notebook',
+                'SplitterWindow'}
+_CONSOLE_NAMES = {'TextCtrl', 'ListBox', 'ListCtrl', 'TreeCtrl', 'Choice'}
+
+
+def _apply_theme_chrome(builder):
+    """Re-color window chrome (frames, panels, labels, console views)
+    from the current theme. CODEEDITOR/MARKDOWN editors keep their own
+    STC theme colors."""
+    from .styled import THEMES, CURRENT_THEME
+    t = THEMES[CURRENT_THEME[0]]
+    panel = wx.Colour('#' + t['panel'])
+    chrome_fg = wx.Colour('#' + t['chrome_fg'])
+    console_bg = wx.Colour('#' + t['console_back'])
+    console_fg = wx.Colour('#' + t['console_fg'])
+    for frame in builder.frames:
+        try:
+            frame.SetBackgroundColour(panel)
+        except Exception:
+            pass
+        for w in _descendants(frame):
+            if hasattr(w, '_qbx_theme'):
+                continue
+            n = type(w).__name__
+            try:
+                if n in _PANEL_NAMES:
+                    w.SetBackgroundColour(panel)
+                elif n == 'StaticText':
+                    w.SetForegroundColour(chrome_fg)
+                elif n in _CONSOLE_NAMES:
+                    w.SetBackgroundColour(console_bg)
+                    w.SetForegroundColour(console_fg)
+            except Exception:
+                pass
+        try:
+            frame.Refresh()
+        except Exception:
+            pass
 
 
 def _exit_if_no_visible_frames():

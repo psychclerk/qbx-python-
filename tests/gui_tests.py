@@ -1176,6 +1176,19 @@ def test_themes():
         eds2 = b2.editors
         check('GUI.SETTHEME switches all editors',
               all('back:#272822' in ed.styles[0] for ed in eds2))
+        frame2 = b2.frames[0]
+        check('chrome: frame recolored',
+              getattr(frame2, 'bg', None) is not None)
+        texts = all_of(frame2, wx.StaticText)
+        check('chrome: labels recolored',
+              bool(texts) and all(t.fg is not None for t in texts))
+        areas = all_of(frame2, wx.TextCtrl)
+        editors_set = {id(e) for e in eds2}
+        plain = [a for a in areas if id(a) not in editors_set]
+        check('chrome: console views recolored',
+              all(getattr(a, 'bg', None) is not None for a in plain))
+        check('chrome: code editor not stomped by chrome',
+              all('back:#272822' in ed.styles[0] for ed in eds2))
 
 
 def main():

@@ -32,6 +32,8 @@ THEMES = {
         'interp': '7A3E9D', 'decl': '8B4513',
         'margin_back': 'F0F0F0', 'margin_fg': '808080',
         'caret': '000000', 'sel_back': '3399FF', 'sel_fg': 'FFFFFF',
+        'panel': 'F0F0F0', 'chrome_fg': '000000',
+        'console_back': 'FFFFFF', 'console_fg': '000000',
     },
     'MONOKAI': {
         'back': '272822', 'fg': 'F8F8F2',
@@ -40,6 +42,8 @@ THEMES = {
         'interp': 'FD971F', 'decl': 'A6E22E',
         'margin_back': '1E1F1C', 'margin_fg': '75715E',
         'caret': 'F8F8F0', 'sel_back': '49483E', 'sel_fg': 'F8F8F2',
+        'panel': '2D2E27', 'chrome_fg': 'F8F8F2',
+        'console_back': '1E1F1C', 'console_fg': 'F8F8F2',
     },
     'QBASIC': {
         'back': '0000AA', 'fg': 'FFFFFF',
@@ -48,6 +52,8 @@ THEMES = {
         'interp': 'FF55FF', 'decl': 'FFFF55',
         'margin_back': '000080', 'margin_fg': 'AAAAAA',
         'caret': 'FFFF55', 'sel_back': '5555FF', 'sel_fg': 'FFFFFF',
+        'panel': '0000AA', 'chrome_fg': 'FFFFFF',
+        'console_back': '000000', 'console_fg': 'FFFFFF',
     },
 }
 
