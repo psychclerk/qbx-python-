@@ -698,7 +698,8 @@ class Parser:
                 self.advance()
                 value = None
                 if self.peek().kind not in ('NEWLINE', 'COLON', 'EOF'):
-                    first = self.parse_gui_arg()
+                    first = self.parse_icon_name() if u == 'ICON' \
+                        else self.parse_gui_arg()
                     vals = [first]
                     while self.accept(','):
                         vals.append(self.parse_expr())
@@ -717,6 +718,14 @@ class Parser:
                 return Node('Str', t.line, t.col, parts=[t.value.upper()])
         return self.parse_expr()
 
+    def parse_icon_name(self):
+        """ICON values are bare names (ART_FILE_OPEN) or strings."""
+        t = self.peek()
+        if t.kind == 'NAME':
+            self.advance()
+            return Node('Str', t.line, t.col, parts=[t.value])
+        return self.parse_gui_arg()
+
     def parse_widget_block(self, kind, args, tok):
         """A widget child. Single-line widgets (no attributes, no END) and
         multi-line widgets with attributes and END KIND are both accepted."""
@@ -729,7 +738,8 @@ class Parser:
             at = self.advance()
             value = None
             if self.peek().kind not in ('NEWLINE', 'COLON', 'EOF'):
-                value = self.parse_gui_arg()
+                value = self.parse_icon_name() \
+                    if at.value.upper() == 'ICON' else self.parse_gui_arg()
             node.attrs[at.value.upper()] = value
         t = self.peek()
         if t.kind != 'NEWLINE':
