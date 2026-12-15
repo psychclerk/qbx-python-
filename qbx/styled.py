@@ -106,6 +106,11 @@ def _apply_styles(ctrl, t, face, size):
 
 
 def _apply_chrome(ctrl, t):
+    back = wx.Colour('#' + t['back'])
+    try:
+        ctrl.SetBackgroundColour(back)
+    except Exception:
+        pass
     try:
         ctrl.SetCaretForeground(wx.Colour('#' + t['caret']))
         ctrl.SetCaretPeriod(500)
@@ -114,6 +119,46 @@ def _apply_chrome(ctrl, t):
     try:
         ctrl.SetSelBackground(True, wx.Colour('#' + t['sel_back']))
         ctrl.SetSelForeground(True, wx.Colour('#' + t['sel_fg']))
+    except Exception:
+        pass
+    for m in ('SetMarginWidth', ):
+        for idx in (2, 3):
+            try:
+                getattr(ctrl, m)(idx, 0)
+            except Exception:
+                pass
+    if hasattr(ctrl, 'SetFoldMarginColour') and \
+            hasattr(ctrl, 'SetFoldMarginHiColour'):
+        try:
+            ctrl.SetFoldMarginColour(True, back)
+            ctrl.SetFoldMarginHiColour(True, back)
+        except Exception:
+            pass
+    else:
+        for st in (37, 38):
+            try:
+                ctrl.StyleSetBackground(st, back)
+                ctrl.StyleSetForeground(st, back)
+            except Exception:
+                pass
+
+
+
+
+
+def _force_full_style(ctrl):
+    # with a container lexer, regions Scintilla has not styled yet would
+    # otherwise paint with the control's default (white) background
+    try:
+        ctrl.ClearDocumentStyle()
+    except Exception:
+        pass
+    try:
+        ctrl.Colourise(0, -1)
+    except Exception:
+        pass
+    try:
+        ctrl.Refresh()
     except Exception:
         pass
 
@@ -142,7 +187,7 @@ def configure_qbx_stc(ctrl, readonly=False, theme=None):
     ctrl.SetMarginWidth(1, ctrl.FromDIP(44))
     ctrl.SetMarginWidth(0, 0)
     ctrl.SetReadOnly(readonly)
-    ctrl.Colourise(0, -1)
+    _force_full_style(ctrl)
     ALL_EDITORS.append(ctrl)
 
 
@@ -157,7 +202,7 @@ def apply_editor_font(ctrl, face, size):
     ctrl._qbx_size = int(size)
     t = THEMES[getattr(ctrl, '_qbx_theme', CURRENT_THEME[0])]
     _apply_styles(ctrl, t, str(face), int(size))
-    ctrl.Colourise(0, -1)
+    _force_full_style(ctrl)
     ctrl.Refresh()
 
 
@@ -172,7 +217,7 @@ def apply_editor_theme(ctrl, theme=None):
     size = getattr(ctrl, '_qbx_size', None) or default_face()[1]
     _apply_styles(ctrl, t, face, size)
     _apply_chrome(ctrl, t)
-    ctrl.Colourise(0, -1)
+    _force_full_style(ctrl)
     ctrl.Refresh()
 
 

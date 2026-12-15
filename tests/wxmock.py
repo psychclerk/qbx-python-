@@ -1040,6 +1040,12 @@ class StyledTextCtrl(TextCtrl):
     def StyleSetSpec(self, style, spec):
         self.styles[style] = spec
 
+    def StyleSetBackground(self, style, colour):
+        self.styles['bg' + str(style)] = (style, str(colour))
+
+    def StyleSetForeground(self, style, colour):
+        self.styles['fg' + str(style)] = (style, str(colour))
+
     def SetMarginType(self, m, t):
         pass
 
