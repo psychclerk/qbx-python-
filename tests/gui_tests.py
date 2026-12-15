@@ -912,6 +912,33 @@ EDIT_SRC = '''
 '''
 
 
+def test_highlighter_styles():
+    from qbx.styled import (_on_style_needed, STYLE_KEYWORD, STYLE_COMMENT,
+                            STYLE_NAMESPACE, STYLE_INTERP, STYLE_DECL,
+                            STYLE_NUMBER)
+    import wx.stc as stc
+    ed = stc.StyledTextCtrl()
+    ed.SetText("IMPORT json  ' note\nDIM x = 1.5\n"
+               "GUI.ALERT(\"hi {name} there\")\nFUNCTION FOO()\n"
+               "END SUB\n")
+
+    class Ev:
+        def GetEventObject(self):
+            return ed
+
+        def Skip(self):
+            pass
+    _on_style_needed(Ev())
+    text = ed.GetText()
+    runs = {text[s:e]: sty for s, e, sty in ed.styled}
+    check('IMPORT is keyword', runs.get('IMPORT') == STYLE_KEYWORD)
+    check('comment styled', runs.get("' note") == STYLE_COMMENT)
+    check('number styled', runs.get('1.5') == STYLE_NUMBER)
+    check('GUI namespace styled', runs.get('GUI') == STYLE_NAMESPACE)
+    check('interpolation styled', runs.get('{name}') == STYLE_INTERP)
+    check('decl name styled', runs.get('FOO') == STYLE_DECL)
+
+
 def test_misnested_widgets_tolerated():
     from qbx import compile_source
     prog = compile_source('''
@@ -1000,8 +1027,10 @@ def test_edit_options():
     picked = api.fontdialog('Courier New|10')
     check('fontdialog returns face|size', picked == 'Consolas|12')
     api.setfont('Consolas', 12)
-    check('setfont applied to editor', getattr(ed, 'font', None) is
-          not None and ed.font.GetFaceName() == 'Consolas')
+    check('setfont re-issues editor styles',
+          'face:Consolas' in ed.styles.get(4, '') and
+          'size:12' in ed.styles.get(4, ''),
+          str(ed.styles.get(4)))
 
     sp = [s for s in all_of(b.main_frame, wx.SplitterWindow)][0]
     sizer = sp.GetContainingSizer()
@@ -1033,7 +1062,7 @@ def main():
                test_gui_api_dialogs, test_error_paths,
                test_onclose_and_lifecycle, test_dpi_scaling,
                test_edit_options, test_findreplace_dialog,
-               test_misnested_widgets_tolerated,
+               test_misnested_widgets_tolerated, test_highlighter_styles,
                test_exit_when_no_visible_frames,
                test_exit_tolerates_dead_windows,
                test_exit_waits_for_last_visible):

@@ -254,14 +254,12 @@ if wx is not None:
             return val
 
         def setfont(self, face, size):
-            try:
-                f = wx.Font(int(size), wx.FONTFAMILY_TELETYPE,
-                            wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_NORMAL,
-                            False, str(face))
-            except Exception:
-                return None
+            from .styled import apply_editor_font
             for ed in self.b.editors:
-                ed.SetFont(f)
+                try:
+                    apply_editor_font(ed, face, size)
+                except Exception:
+                    pass
             return None
 
         def findreplace(self, initial=''):
@@ -658,6 +656,12 @@ class _Builder:
             panel = wx.Panel(parent)
             ps = wx.BoxSizer(wx.VERTICAL)
             panel.SetSizer(ps)
+            ptitle = self.attr(node, 'TITLE')
+            if ptitle:
+                h = wx.StaticText(panel, label=str(ptitle))
+                f = h.GetFont()
+                h.SetFont(f.Bold())
+                ps.Add(h, 0, wx.ALL, self.dip(panel, 4))
             for child in node.children:
                 self.add_child(panel, ps, child, grow=True)
             self.register_id(node, panel)
@@ -687,7 +691,8 @@ class _Builder:
             sizer.Add(sw, self.flex(node, 1 if grow else 0),
                       wx.EXPAND | wx.ALL, border)
         elif k == 'GROUP':
-            label = self.eval_display(node.args[0]) if node.args else ''
+            label = self.eval_display(node.args[0]) if node.args \
+                else str(self.attr(node, 'TITLE', '') or '')
             box = wx.StaticBoxSizer(wx.VERTICAL, parent, label=label)
             sb = box.GetStaticBox()
             for child in node.children:
@@ -705,7 +710,7 @@ class _Builder:
                 if tab.gkind != 'TAB':
                     continue
                 title = self.eval_display(tab.args[0], 'Tab') if tab.args \
-                    else 'Tab'
+                    else str(self.attr(tab, 'TITLE', 'Tab') or 'Tab')
                 page = wx.Panel(nb)
                 ps = wx.BoxSizer(wx.VERTICAL)
                 page.SetSizer(ps)
@@ -751,6 +756,35 @@ class _Builder:
                 sp.Initialize(p1)
             sizer.Add(sp, self.flex(node, 1 if grow else 0),
                       wx.EXPAND | wx.ALL, border)
+        elif k == 'DIALOG':
+            dpanel = wx.Panel(parent, style=wx.SUNKEN_BORDER)
+            ds = wx.BoxSizer(wx.VERTICAL)
+            dpanel.SetSizer(ds)
+            dtitle = self.attr(node, 'TITLE')
+            if dtitle:
+                h = wx.StaticText(dpanel, label=str(dtitle))
+                f = h.GetFont()
+                h.SetFont(f.Bold())
+                ds.Add(h, 0, wx.ALL, self.dip(dpanel, 4))
+            for child in node.children:
+                self.add_child(dpanel, ds, child, grow=True)
+            self.register_id(node, dpanel)
+            sizer.Add(dpanel, self.flex(node, 0), wx.EXPAND | wx.ALL, border)
+        elif k == 'TOOLBAR':
+            tpanel = wx.Panel(parent)
+            ts = wx.BoxSizer(wx.HORIZONTAL)
+            tpanel.SetSizer(ts)
+            for tchild in node.children:
+                if tchild.gkind != 'MENUITEM':
+                    continue
+                tlabel = self.eval_display(tchild.args[0], '') \
+                    if tchild.args else ''
+                tb_btn = wx.Button(tpanel, label=str(tlabel))
+                th = self.handler(tchild, 'ONCLICK')
+                if th:
+                    tb_btn.Bind(wx.EVT_BUTTON, th)
+                ts.Add(tb_btn, 0, wx.ALL, self.dip(tpanel, 2))
+            sizer.Add(tpanel, self.flex(node, 0), wx.EXPAND | wx.ALL, border)
         elif k == 'MENUBAR':
             pass
         else:
@@ -1264,7 +1298,14 @@ class _Builder:
         if k == 'MARKDOWN':
             return self.build_markdown(parent, node)
         if k in ('ALERT', 'NOTIFICATION', 'TOOLTIP'):
-            return None
+            if k == 'TOOLTIP' or not node.args:
+                return None
+            txt = self.eval_display(node.args[0])
+            prefix = '! ' if k == 'ALERT' else '(i) '
+            st = wx.StaticText(parent, label=prefix + txt)
+            if k == 'ALERT':
+                st.SetForegroundColour(wx.Colour('#B00000'))
+            return st, 0, False
         raise QBXError('SyntaxError', 'Unknown widget %r.' % k,
                        node.line, node.col)
 
@@ -1471,6 +1512,17 @@ class _Builder:
         return self.wrap(parent, node, lc, 1, True)
 
     def build_treeview(self, parent, node):
+        if not node.args:
+            tv = wx.TreeCtrl(parent)
+            root = tv.AddRoot('root')
+            for c in node.children:
+                if c.gkind in ('LABEL', 'HEADING') and c.args:
+                    tv.AppendItem(root, self.eval_display(c.args[0]))
+                elif c.gkind is None and c.kind == 'Str':
+                    tv.AppendItem(root, self.disp(c))
+            tv.ExpandAllChildren(root)
+            tv.SetMinSize(tv.FromDIP(wx.Size(220, 120)))
+            return tv, 0, False
         name = self.bind_name(node)
         tv = wx.TreeCtrl(parent)
         builder = self

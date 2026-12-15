@@ -1001,12 +1001,13 @@ class StyledTextCtrl(TextCtrl):
         super().__init__(parent)
         self.lexer = None
         self.styled = []
+        self.styles = {}
 
     def SetLexer(self, l):
         self.lexer = l
 
     def StyleSetSpec(self, style, spec):
-        pass
+        self.styles[style] = spec
 
     def SetMarginType(self, m, t):
         pass
@@ -1087,6 +1088,8 @@ def install():
     consts = {
         'VERTICAL': 1, 'HORIZONTAL': 2, 'EXPAND': 4, 'ALL': 8,
         'ALIGN_CENTER': 16, 'ALIGN_CENTRE': 16, 'ALIGN_RIGHT': 32,
+        'LEFT': 64, 'TOP': 128, 'RIGHT': 256, 'BOTTOM': 512,
+        'SUNKEN_BORDER': 1024,
         'SP_LIVE_UPDATE': 16, 'LC_REPORT': 32, 'TE_PASSWORD': 64,
         'TE_MULTILINE': 128, 'TB_HORIZONTAL': 256, 'TB_TEXT': 512,
         'TB_FLAT': 1024, 'SL_HORIZONTAL': 2048, 'SL_LABELS': 4096,
