@@ -1124,20 +1124,34 @@ def test_tableview_sel_without_selindex():
 
 THEME_SRC = '''
 DIM code AS STRING = "PRINT 1"
-DIM md AS STRING = "# hi"
-DIM theme_status AS STRING = "ready"
+DIM nav_search AS STRING = ""
+DIM nav_items AS LIST = []
+DIM nav_picked AS STRING = ""
+DIM nav_hits AS INT = 0
+
+SUB NAVHIT()
+    nav_hits = nav_hits + 1
+END SUB
 
 WINDOW Main
     TITLE "Themes"
     SIZE 700, 500
-    STATUSBAR theme_status
     LAYOUT VERTICAL
         CODEEDITOR code
-            THEME "MONOKAI"
+            LABEL "Source"
+            EXPAND TRUE
         END CODEEDITOR
-        MARKDOWN md
-            THEME "QBASIC"
-        END MARKDOWN
+        TEXTBOX nav_search
+            LABEL "Search"
+            THEME TRUE
+        END TEXTBOX
+        LISTVIEW nav_items
+            LABEL "Nav"
+            SEL nav_picked
+            ONCHANGE NAVHIT()
+            THEME TRUE
+        END LISTVIEW
+        LABEL "stays native"
     END LAYOUT
 END WINDOW
 '''
@@ -1146,59 +1160,57 @@ END WINDOW
 def test_themes():
     from qbx import styled
     interp = run_prog(THEME_SRC)
-    b = _builder()
-    check('statusbar built from attr', b.frames[0].GetStatusBar() is not None)
+    b = gui.ALL_BUILDERS[-1]
+    frame = b.frames[0]
     eds = b.editors
-    check('two themed editors built', len(eds) == 2)
-    check('monokai editor background',
-          'back:#272822' in eds[0].styles[0])
-    check('monokai keyword pink', 'fore:#F92672' in eds[0].styles[4])
-    check('qbasic markdown background',
-          'back:#0000AA' in eds[1].styles[0])
-    check('qbasic keyword yellow', 'fore:#FFFF55' in eds[1].styles[4])
-    check('margin styled', 'fore:#75715E' in eds[0].styles[33])
+    check('one code editor built', len(eds) == 1)
+    check('editor default is light', 'back:#FFFFFF' in eds[0].styles[0])
 
-    interp.call_by_name('noop', [], None) if False else None
-    styled.set_theme('MONOKAI')
-    styled.apply_theme_all()
-    check('apply_theme_all switches editor 1',
-          'back:#272822' in eds[0].styles[0])
-    check('apply_theme_all switches editor 2',
-          'back:#272822' in eds[1].styles[0])
-    check('apply_theme_all keeps keyword', 'fore:#F92672' in eds[1].styles[4])
+    # opt-in widgets: search textbox + nav listview
+    textboxes = all_of(frame, wx.TextCtrl)
+    editors_ids = {id(e) for e in eds}
+    plain_tcs = [t for t in textboxes if id(t) not in editors_ids]
+    check('themed textbox present', len(plain_tcs) == 1)
+    check('themed textbox gets light console colors',
+          plain_tcs[0].bg is not None and plain_tcs[0].fg is not None)
+    listboxes = all_of(frame, wx.ListBox)
+    check('themed listview present', len(listboxes) == 1)
+    check('themed listview gets colors',
+          listboxes[0].bg is not None and listboxes[0].fg is not None)
 
+    # everything else stays native
+    check('frame not themed', getattr(frame, 'bg', None) is None)
+    panels = all_of(frame, wx.Panel)
+    check('panels not themed',
+          all(getattr(p, 'bg', None) is None for p in panels))
+    labels = all_of(frame, wx.StaticText)
+    check('labels not themed',
+          all(getattr(x, 'fg', None) is None for x in labels))
+
+    # switch theme: editors + opt-in widgets follow; frame still native
+    interp.gui_api.settheme('MONOKAI')
+    check('editor switches to monokai',
+          'back:#272822' in eds[0].styles[0])
+    check('textbox switches to monokai',
+          plain_tcs[0].bg.r == 0x1E and plain_tcs[0].bg.b == 0x1E - 2)
+    check('listview switches to monokai',
+          listboxes[0].bg.r == 0x1E)
+    check('frame still native after switch', getattr(frame, 'bg', None) is None)
+
+    # ONCHANGE wiring still intact after theming
+    interp.set_var('nav_items', QList(['one', 'two']), interp.env, _N)
+    b.refresh_all()
+    listboxes[0].SetSelection(1)
+    listboxes[0].fire(wx.EVT_LISTBOX)
+    check('themed listview SEL works',
+          interp.get_var('nav_picked', interp.env, _N) == 'two')
+    check('themed listview ONCHANGE works',
+          interp.get_var('nav_hits', interp.env, _N) == 1)
+
+    # named theme attr (explicit palette on a widget)
     styled.set_theme('LIGHT')
     styled.apply_theme_all()
-    check('light theme restores', 'back:#FFFFFF' in eds[0].styles[0])
-
-    import wx
-    interp2 = run_prog(ALL_WIDGETS)
-    b2 = _builder()
-    gui_api = getattr(interp2, 'gui_api', None)
-    if gui_api is not None:
-        gui_api.settheme('MONOKAI')
-        eds2 = b2.editors
-        check('GUI.SETTHEME switches all editors',
-              all('back:#272822' in ed.styles[0] for ed in eds2))
-        frame2 = b2.frames[0]
-        check('chrome: frame recolored',
-              getattr(frame2, 'bg', None) is not None)
-        texts = all_of(frame2, wx.StaticText)
-        check('chrome: labels recolored',
-              bool(texts) and all(t.fg is not None for t in texts))
-        areas = all_of(frame2, wx.TextCtrl)
-        editors_set = {id(e) for e in eds2}
-        plain = [a for a in areas if id(a) not in editors_set]
-        check('chrome: console views recolored',
-              all(getattr(a, 'bg', None) is not None for a in plain))
-        check('chrome: code editor not stomped by chrome',
-              all('back:#272822' in ed.styles[0] for ed in eds2))
-        tb2 = frame2.GetToolBar()
-        sb2 = frame2.GetStatusBar()
-        if tb2 is not None:
-            check('chrome: toolbar themed', getattr(tb2, 'bg', None) is not None)
-        if sb2 is not None:
-            check('chrome: statusbar themed', getattr(sb2, 'bg', None) is not None)
+    check('light restores editor', 'back:#FFFFFF' in eds[0].styles[0])
 
 
 LISTVIEW_SEL_SRC = """

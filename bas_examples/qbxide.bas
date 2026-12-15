@@ -132,12 +132,14 @@ WINDOW IDE
                         LABEL "Search Functions"
                         ONCHANGE UPDATE_FUNCS()
                         PLACEHOLDER "type to filter"
+                        THEME TRUE
                     END TEXTBOX
                     LISTVIEW func_items
                         LABEL "Functions"
                         SEL func_list
                         EXPAND TRUE
                         ONCHANGE NAV_TO()
+                        THEME TRUE
                     END LISTVIEW
                 END LAYOUT
             END PANEL
