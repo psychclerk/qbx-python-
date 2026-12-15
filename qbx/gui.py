@@ -359,6 +359,34 @@ if wx is not None:
             except Exception:
                 return False
 
+        def enable(self, wid, on=True):
+            w = self.b.widgets_by_id.get(str(wid).upper())
+            if w is not None:
+                w.Enable(bool(on))
+
+        def disable(self, wid):
+            w = self.b.widgets_by_id.get(str(wid).upper())
+            if w is not None:
+                w.Disable()
+
+        def value(self, wid):
+            w = self.b.widgets_by_id.get(str(wid).upper())
+            if w is None:
+                return None
+            try:
+                return w.GetValue()
+            except Exception:
+                return None
+
+        def setvalue(self, wid, val):
+            w = self.b.widgets_by_id.get(str(wid).upper())
+            if w is None:
+                return
+            try:
+                w.SetValue(val)
+            except Exception:
+                pass
+
         def _relayout(self):
             fr = self.b.main_frame
             if fr is not None:
@@ -969,6 +997,12 @@ class _Builder:
                 return
             ctrl, prop, expand = built
             self.theme_widget(node, ctrl)
+            en = self.attr(node, 'ENABLED')
+            if en is not None and not truthy(en):
+                ctrl.Enable(False)
+            hd = self.attr(node, 'HIDDEN')
+            if hd is not None and truthy(hd):
+                ctrl.Hide()
             ex = self.attr(node, 'EXPAND')
             if ex is not None and truthy(ex):
                 expand = True

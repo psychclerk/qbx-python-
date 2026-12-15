@@ -820,6 +820,32 @@ def install_builtins(interp):
         ip.out.write('[ADDTAB] %s %s (headless)\n' % (wid, title))
         return -1
 
+    def gui_enable(ip, node, a):
+        wid = to_display(a[0]) if a else ''
+        on = bool(a[1]) if len(a) > 1 else True
+        if ip.gui_api:
+            ip.gui_api.enable(wid, on)
+        return None
+
+    def gui_disable(ip, node, a):
+        wid = to_display(a[0]) if a else ''
+        if ip.gui_api:
+            ip.gui_api.disable(wid)
+        return None
+
+    def gui_value(ip, node, a):
+        wid = to_display(a[0]) if a else ''
+        if ip.gui_api:
+            return ip.gui_api.value(wid)
+        return None
+
+    def gui_setvalue(ip, node, a):
+        wid = to_display(a[0]) if a else ''
+        val = a[1] if len(a) > 1 else None
+        if ip.gui_api:
+            ip.gui_api.setvalue(wid, val)
+        return None
+
     env.declare('GUI', Namespace('GUI', {
         'ALERT': gui_alert, 'NOTIFY': gui_notify, 'CLOSE': gui_close,
         'QUIT': gui_quit, 'YESNO': gui_yesno, 'CONFIRM': gui_confirm,
@@ -833,6 +859,8 @@ def install_builtins(interp):
         'SETTHEME': gui_settheme,
         'FINDREPLACE': gui_findreplace,
         'SHOW': gui_show_id, 'HIDE': gui_hide_id, 'VISIBLE': gui_visible,
+        'ENABLE': gui_enable, 'DISABLE': gui_disable,
+        'SETVALUE': gui_setvalue, 'VALUE': gui_value,
         'ADDTAB': gui_addtab,
     }))
 
