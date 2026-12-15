@@ -1306,6 +1306,9 @@ class _Builder:
                     lc.SetFocus()
                 except Exception:
                     pass
+                # schedule a late re-assert so native click processing
+                # and handler-triggered rebuilds cannot steal focus
+                wx.CallAfter(lc.SetFocus)
 
             lc.Bind(wx.EVT_LIST_ITEM_SELECTED, on_select)
             lc.Bind(wx.EVT_LIST_ITEM_DESELECTED, on_select)
@@ -1352,6 +1355,11 @@ class _Builder:
                         if first == keep:
                             lc.Select(i)
                             break
+                if lc.GetItemCount():
+                    i = lc.GetFirstSelected()
+                    lc.SetItemState(i if i != -1 else 0,
+                                    wx.LIST_STATE_FOCUSED,
+                                    wx.LIST_STATE_FOCUSED)
             self.refreshers.append(refresh)
             refresh()
             lc.SetMinSize(lc.FromDIP(wx.Size(260, 120)))

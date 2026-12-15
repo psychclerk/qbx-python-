@@ -673,6 +673,10 @@ class ListCtrl(Widget):
     def SetColumnWidth(self, i, w):
         pass
 
+    def SetItemState(self, i, state, mask):
+        if 0 <= i < len(self.rows):
+            self.sel = i
+
     def InsertItem(self, i, label):
         self.rows.append([str(label)])
         return len(self.rows) - 1
@@ -1127,7 +1131,8 @@ def install():
         'ALIGN_CENTER': 16, 'ALIGN_CENTRE': 16, 'ALIGN_RIGHT': 32,
         'LEFT': 64, 'TOP': 128, 'RIGHT': 256, 'BOTTOM': 512,
         'SUNKEN_BORDER': 1024,
-        'SP_LIVE_UPDATE': 16, 'LC_REPORT': 32, 'LC_SINGLE_SEL': 2, 'TE_PASSWORD': 64,
+        'SP_LIVE_UPDATE': 16, 'LC_REPORT': 32, 'LC_SINGLE_SEL': 2,
+        'LIST_STATE_FOCUSED': 1, 'LIST_STATE_SELECTED': 2, 'TE_PASSWORD': 64,
         'TE_MULTILINE': 128, 'TB_HORIZONTAL': 256, 'TB_TEXT': 512,
         'TB_FLAT': 1024, 'SL_HORIZONTAL': 2048, 'SL_LABELS': 4096,
         'ITEM_NORMAL': 8192, 'BITMAP_TYPE_ANY': 16384,
