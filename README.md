@@ -116,6 +116,9 @@ menu and event in one window.
   bridge automatically (Python lists/dicts become LIST/DICT, results are
   wrapped, QBX lists/dicts unwrap when passed in); Python exceptions surface
   as catchable QBX errors.
+- `SCROLL` container — a scrollable panel (wx.ScrolledWindow) holding any
+  widgets; shows scrollbars when content exceeds the panel. Optional
+  orientation (`SCROLL VERTICAL`/`HORIZONTAL`) and `SCROLLRATE n`.
 - `FINDREPLACE` statement (and `GUI.FINDREPLACE()`): opens the built-in
   Find/Replace dialog for the focused CODEEDITOR/TEXTAREA — find next with
   wrap-around, single replace, replace all, match-case toggle; edits write

@@ -345,6 +345,15 @@ class Panel(Widget):
         self.laid_out = True
 
 
+class ScrolledWindow(Panel):
+    def __init__(self, parent=None, **kw):
+        super().__init__(parent)
+        self.scroll_rate = (0, 0)
+
+    def SetScrollRate(self, x, y):
+        self.scroll_rate = (x, y)
+
+
 class StaticText(Widget):
     def __init__(self, parent=None, label='', **kw):
         super().__init__(parent)
@@ -1014,6 +1023,7 @@ def install():
     names = {
         # classes
         'App': App, 'Frame': Frame, 'Panel': Panel, 'Sizer': Sizer,
+        'ScrolledWindow': ScrolledWindow,
         'Dialog': Dialog,
         'BoxSizer': Sizer, 'GridSizer': Sizer, 'StaticBoxSizer': Sizer,
         'StaticText': StaticText, 'TextCtrl': TextCtrl, 'SpinCtrl': SpinCtrl,

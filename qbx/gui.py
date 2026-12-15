@@ -608,6 +608,29 @@ class _Builder:
             self.register_id(node, panel)
             sizer.Add(panel, self.flex(node, 1 if grow else 0),
                       wx.EXPAND | wx.ALL, border)
+        elif k == 'SCROLL':
+            sw = wx.ScrolledWindow(parent)
+            orient = wx.VERTICAL
+            arg0 = self.eval_display(node.args[0]).upper() if node.args \
+                else ''
+            if arg0 == 'HORIZONTAL':
+                orient = wx.HORIZONTAL
+            elif arg0 == 'VERTICAL':
+                orient = wx.VERTICAL
+            ss = wx.BoxSizer(orient)
+            for child in node.children:
+                self.add_child(sw, ss, child, grow=True)
+            sw.SetSizer(ss)
+            rate = self.attr(node, 'SCROLLRATE')
+            try:
+                rate = int(rate) if rate is not None else 10
+            except (TypeError, ValueError):
+                rate = 10
+            sw.SetScrollRate(self.dip(sw, rate), self.dip(sw, rate))
+            sw.Layout()
+            self.register_id(node, sw)
+            sizer.Add(sw, self.flex(node, 1 if grow else 0),
+                      wx.EXPAND | wx.ALL, border)
         elif k == 'GROUP':
             label = self.eval_display(node.args[0]) if node.args else ''
             box = wx.StaticBoxSizer(wx.VERTICAL, parent, label=label)

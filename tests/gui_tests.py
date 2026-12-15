@@ -186,6 +186,15 @@ WINDOW W
             END FOLDERPICKER
             COLORPICKER cpath
             END COLORPICKER
+            SCROLL
+                SCROLLRATE 8
+                LAYOUT VERTICAL
+                    TEXTBOX scroll_demo
+                        LABEL "Inside scroll"
+                        EXPAND TRUE
+                    END TEXTBOX
+                END LAYOUT
+            END SCROLL
             WEBVIEW web_url
                 URL "https://example.com"
                 EXPAND TRUE
@@ -333,7 +342,7 @@ def test_build_all_widgets():
     check('fallback bitmap for missing icon file',
           main.toolbar.tools[1][2].source.startswith('art:'))
     textboxes = all_of(main, wx.TextCtrl)
-    check('text controls built', len(textboxes) == 5,
+    check('text controls built', len(textboxes) == 6,
           'got %d' % len(textboxes))
     spinners = all_of(main, wx.SpinCtrl)
     check('spin ctrls built', len(spinners) == 2)
@@ -378,6 +387,9 @@ def test_build_all_widgets():
     ta = [x for x in areas if x is not tbox and
           x.style & wx.TE_MULTILINE]
     check('textarea is prop 1', ta and prop_of(ta[0]) == 1)
+    scrolls = all_of(main, wxmock.ScrolledWindow)
+    check('scrolled panel built', len(scrolls) == 1 and
+          scrolls[0].scroll_rate == (8, 8))
     webs = all_of(main, wxmock.WebView)
     check('webview loads URL', webs and webs[0].url == 'https://example.com')
     check('htmlview uses webview when available', len(webs) == 2)

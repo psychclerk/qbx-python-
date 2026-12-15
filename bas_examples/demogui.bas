@@ -94,7 +94,9 @@ WINDOW Main
     END TOOLBAR
 
     LAYOUT HORIZONTAL
-        LAYOUT VERTICAL
+        SCROLL
+            SCROLLRATE 10
+            LAYOUT VERTICAL
             GROUP "Personal"
                 TEXTBOX full_name
                     EXPAND TRUE
@@ -147,7 +149,8 @@ WINDOW Main
                     LABEL "Theme Color"
                 END COLORPICKER
             END GROUP
-        END LAYOUT
+            END LAYOUT
+        END SCROLL
 
         TABCONTROL
             TAB "Dates & Notes"
