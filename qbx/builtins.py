@@ -812,6 +812,14 @@ def install_builtins(interp):
             return ip.gui_api.visible(wid)
         return True
 
+    def gui_addtab(ip, node, a):
+        wid = to_display(a[0]) if a else ''
+        title = to_display(a[1]) if len(a) > 1 else ''
+        if ip.gui_api:
+            return ip.gui_api.addtab(wid, title)
+        ip.out.write('[ADDTAB] %s %s (headless)\n' % (wid, title))
+        return -1
+
     env.declare('GUI', Namespace('GUI', {
         'ALERT': gui_alert, 'NOTIFY': gui_notify, 'CLOSE': gui_close,
         'QUIT': gui_quit, 'YESNO': gui_yesno, 'CONFIRM': gui_confirm,
@@ -825,6 +833,7 @@ def install_builtins(interp):
         'SETTHEME': gui_settheme,
         'FINDREPLACE': gui_findreplace,
         'SHOW': gui_show_id, 'HIDE': gui_hide_id, 'VISIBLE': gui_visible,
+        'ADDTAB': gui_addtab,
     }))
 
     bare = {
